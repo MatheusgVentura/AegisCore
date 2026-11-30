@@ -11,7 +11,7 @@
 [![Open Source](https://img.shields.io/badge/Open%20Source-%E2%99%A5-red.svg)](https://github.com/MatheusgVentura/AegisCore)
 
 <p align="center">
-  <strong>Local-first, auditable, and battle-hardened password vault engine styled in Tactical Imperial Bronze with end-to-end military-grade cryptography.</strong>
+  <strong>Local-first, open-source password vault for Windows, built on Argon2id and AES-256-GCM.</strong>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 **AegisCore** is an independent, local-first, open-source credential and password manager built under the core principle of **Absolute Privacy & Zero Telemetry**. Your data never leaves your computer. There are no remote servers, analytics, trackers, or third-party cloud services involved.
 
-Sporting a refined HUD inspired by the elegance of *Tactical Imperial Bronze* and the geometric shield (*Aegis*), AegisCore bridges military-grade cryptographic standards with the fluid responsiveness of a native desktop application.
+The desktop interface is built with PyWebview, combining standard, well-reviewed cryptographic primitives with a native desktop experience.
 
 ---
 
@@ -52,9 +52,9 @@ Sporting a refined HUD inspired by the elegance of *Tactical Imperial Bronze* an
 
 AegisCore's security posture strictly obeys **Kerckhoffs's Principle**: security must reside entirely in the mathematical strength of the algorithm and the master password, rather than through obscurity.
 
-- **Key Derivation Function (KDF):** Powered by `Argon2id` (Password Hashing Competition winner) configured with **64 MB** of dedicated RAM, 4 iterations, 4 parallel lanes, and a cryptographic 16-byte random salt (`os.urandom(16)`). This renders GPU/ASIC brute-force cracking attempts virtually infeasible.
+- **Key Derivation Function (KDF):** Powered by `Argon2id` (Password Hashing Competition winner) configured with **64 MB** of dedicated RAM, 4 iterations, 4 parallel lanes, and a cryptographic 16-byte random salt (`os.urandom(16)`). This makes GPU/ASIC brute-force attacks significantly more expensive.
 - **Authenticated Encryption (AEAD):** Symmetrically encrypted with `AES-256-GCM` featuring a 128-bit integrity tag and fresh 96-bit random nonces per write operation. Tampering with even a single bit causes immediate decryption failure.
-- **Atomic Persistence with `os.fsync()`:** All disk writes are first committed to temporary buffers with physical drive synchronization before performing atomic OS replacement, eliminating database corruption during sudden power failures.
+- **Atomic Persistence with `os.fsync()`:** All disk writes are first committed to temporary buffers with physical drive synchronization before performing atomic OS replacement, reducing the risk of vault corruption during sudden power failures.
 - **Automatic Backups (`vault.enc.bak`):** Prior state is seamlessly mirrored to a safety backup file on each commit.
 - **Memory & Clipboard Sanitization:** Clipboard entries auto-wipe after 15 seconds, and in-memory cryptographic keys are immediately cleared when locking the session.
 
@@ -62,9 +62,9 @@ AegisCore's security posture strictly obeys **Kerckhoffs's Principle**: security
 
 ## ✨ Features
 
-- **AegisCore Companion Extension (Chrome, Brave, Edge & Firefox):** Official Manifest V3 browser companion for 1-click credential autofill and real-time 2FA/TOTP code injection via local secure loopback IPC (`127.0.0.1:18291`).
+- **AegisCore Companion Extension (Chrome, Brave, Edge & Firefox):** Manifest V3 browser companion for 1-click credential autofill and real-time 2FA/TOTP code injection via local secure loopback IPC (`127.0.0.1:18291`).
 - **Universal Auto-Type (`Ctrl + Alt + V`):** Automatically type credentials directly into any browser or Windows application with safety delays and optional automatic form submission.
-- **System Tray Integration:** Daemonize into Windows notification area with a quick-access tactical menu (unlock, tactical lock, quick password generation, and minimize-on-close).
+- **System Tray Integration:** Daemonize into Windows notification area with a quick-access menu (unlock, lock, quick password generation, and minimize-on-close).
 - **Proactive Inactivity Auto-Lock:** Configurable idle timer (1, 5, 15, 30, 60 min) that sanitizes RAM keys and clipboard buffer if your workstation is unattended.
 - **Diceware Passphrase Generator:** Generate highly memorable and cryptographically strong passphrases with Portuguese dictionary support and live entropy scoring.
 - **Integrated 2FA / TOTP Authenticator:** Generates RFC 6238 compliant 6-digit tokens with real-time 30s countdown and 1-click clipboard copy on credential cards.
@@ -87,7 +87,7 @@ AegisCore's security posture strictly obeys **Kerckhoffs's Principle**: security
 2. Toggle **Developer mode** in the top-right corner.
 3. Click **Load unpacked** and select the `extension/` directory (or extract `dist/AegisCore-Companion-Extension-v2.0.0.zip`).
 4. Click the AegisCore shield badge on the browser toolbar and select **"Conectar ao AegisCore"**.
-5. Confirm the 6-digit tactical pairing code on your **AegisCore Desktop** app.
+5. Confirm the 6-digit pairing code on your **AegisCore Desktop** app.
 6. Done! 1-click credential autofill badges will now appear in login fields automatically.
 
 ### 🌟 For End Users (No Python required)
