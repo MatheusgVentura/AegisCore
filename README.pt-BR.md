@@ -11,7 +11,7 @@
 [![Open Source](https://img.shields.io/badge/Open%20Source-%E2%99%A5-red.svg)](https://github.com/MatheusgVentura/AegisCore)
 
 <p align="center">
-  <strong>Cofre de senhas local, auditável e impenetrável com tema Bronze Imperial Tático e criptografia militar de ponta a ponta.</strong>
+  <strong>Cofre de senhas local e de código aberto para Windows, baseado em Argon2id e AES-256-GCM.</strong>
 </p>
 
 <p align="center">
@@ -26,7 +26,7 @@
 
 O **AegisCore** é um gerenciador de senhas e credenciais local, independente e de código aberto (*Open Source*). Projetado sob o lema **Privacidade Absoluta e Zero Telemetria**, seus dados jamais saem do seu computador. Não há servidores externos, rastreadores ou nuvens de terceiros envolvidas.
 
-Com uma interface moderna inspirada na elegância do tema *Bronze Imperial Tático* e no escudo geométrico (*Aegis*), o AegisCore une arquitetura criptográfica de padrão militar à usabilidade fluida de um aplicativo desktop nativo.
+A interface desktop é construída com PyWebview, combinando primitivas criptográficas padronizadas e amplamente revisadas com a experiência de um aplicativo nativo.
 
 ---
 
@@ -52,9 +52,9 @@ Com uma interface moderna inspirada na elegância do tema *Bronze Imperial Táti
 
 A segurança do AegisCore segue rigorosamente o **Princípio de Kerckhoffs**: a segurança reside inteiramente na força da chave matemática e da sua senha mestra, e não em esconder o código-fonte.
 
-- **Derivação de Chaves (KDF):** Utiliza `Argon2id` (vencedor da *Password Hashing Competition*) com **64 MB** de memória RAM dedicada, 4 iterações e 4 pistas paralelas (`lanes`), além de Salt criptográfico exclusivo de 16 bytes (`os.urandom(16)`). Isso inviabiliza tentativas de quebra por força bruta usando clusters de GPU ou ASICs.
+- **Derivação de Chaves (KDF):** Utiliza `Argon2id` (vencedor da *Password Hashing Competition*) com **64 MB** de memória RAM dedicada, 4 iterações e 4 pistas paralelas (`lanes`), além de Salt criptográfico exclusivo de 16 bytes (`os.urandom(16)`). Isso torna ataques de força bruta com GPUs ou ASICs muito mais caros.
 - **Cifra Autenticada (AEAD):** Criptografia simétrica `AES-256-GCM` com verificação de integridade via Tag de 128 bits e Nonce aleatório de 96 bits a cada gravação. Se um único bit do cofre for modificado indevidamente, o cofre recusa a abertura.
-- **Persistência Atômica com `os.fsync()`:** Todas as gravações no disco são feitas primeiro em um arquivo temporário com flush forçado no hardware do disco antes da substituição atômica, eliminando o risco de arquivos corrompidos em quedas repentinas de energia.
+- **Persistência Atômica com `os.fsync()`:** Todas as gravações no disco são feitas primeiro em um arquivo temporário com flush forçado no hardware do disco antes da substituição atômica, reduzindo o risco de arquivos corrompidos em quedas repentinas de energia.
 - **Backup Automático (`vault.enc.bak`):** Um backup prévio do estado anterior do cofre é preservado automaticamente a cada modificação.
 - **Higienização de Memória e Clipboard:** Limpeza automática da área de transferência após 15 segundos ao copiar senhas, prevenindo que outros programas capturem seus dados copiados.
 
@@ -62,9 +62,9 @@ A segurança do AegisCore segue rigorosamente o **Princípio de Kerckhoffs**: a 
 
 ## ✨ Funcionalidades
 
-- **AegisCore Companion Extension (Chrome, Brave, Edge & Firefox):** Extensão oficial Manifest V3 com preenchimento seguro de login e códigos 2FA/TOTP com 1 clique direto nas páginas web via mini-servidor local seguro em loopback (`127.0.0.1:18291`).
+- **AegisCore Companion Extension (Chrome, Brave, Edge & Firefox):** Extensão Manifest V3 com preenchimento seguro de login e códigos 2FA/TOTP com 1 clique direto nas páginas web via mini-servidor local seguro em loopback (`127.0.0.1:18291`).
 - **Auto-Type Global & Preenchimento Universal (`Ctrl + Alt + V`):** Digite suas credenciais automaticamente em qualquer navegador ou programa do Windows com delay seguro e submissão automática configurável.
-- **Bandeja do Sistema (System Tray Icon):** Opere em segundo plano com menu de contexto rápido para desbloqueio, bloqueio tático, geração expressa de senhas e minimização ao fechar.
+- **Bandeja do Sistema (System Tray Icon):** Opere em segundo plano com menu de contexto rápido para desbloqueio, bloqueio, geração expressa de senhas e minimização ao fechar.
 - **Auto-Bloqueio por Inatividade:** Proteção proativa com temporizador configurável (1, 5, 15, 30, 60 min) que higieniza chaves da memória RAM e área de transferência se o computador ficar ocioso.
 - **Gerador de Frases-Senha (Diceware em Português):** Gere senhas mnemônicas e seguras baseadas em palavras da língua portuguesa com cálculo dinâmico de entropia.
 - **Autenticador 2FA / TOTP Integrado:** Gera tokens temporários de 6 dígitos (RFC 6238) com contador regressivo de 30s e cópia em 1 clique direto no cartão.
@@ -88,7 +88,7 @@ A segurança do AegisCore segue rigorosamente o **Princípio de Kerckhoffs**: a 
 3. Clique no botão **"Carregar sem compactação"** (*Load unpacked*).
 4. Selecione a pasta `extension/` do AegisCore (ou extraia o arquivo `dist/AegisCore-Companion-Extension-v2.0.0.zip`).
 5. Clique no ícone do escudo AegisCore na barra de ferramentas do navegador e selecione **"Conectar ao AegisCore"**.
-6. Uma solicitação com código tático de 6 dígitos abrirá no **AegisCore Desktop**. Clique em **"Autorizar Conexão"**.
+6. Uma solicitação com código de 6 dígitos abrirá no **AegisCore Desktop**. Clique em **"Autorizar Conexão"**.
 7. Pronto! Os campos de login agora exibirão o badge de 1 clique do AegisCore.
 
 ### 🌟 Para Usuários Finais (Sem precisar ter Python instalado)
