@@ -4,9 +4,6 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <title>AegisCore</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Orbitron:wght@600;700;800;900&family=Michroma&family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
   <link rel="icon" type="image/png" href="logo.png">
   <link rel="stylesheet" href="style.css">
 </head>
@@ -21,7 +18,7 @@
         <img src="logo.png" class="aegis-logo-img" alt="AegisCore">
         <div class="aegis-brand-text">
           <div class="aegis-title">AegisCore</div>
-          <div class="aegis-subtitle">Vault Engine</div>
+          <div class="aegis-subtitle" id="sidebar-app-version">Vault Engine • v2.1.0</div>
         </div>
       </div>
 
@@ -180,6 +177,20 @@
 
     <!-- Dashboard Principal -->
     <div id="dashboard-wrapper" style="display: none; height: 100%; width: 100%; flex-direction: column;">
+
+      <!-- Banner de Nova Atualização Disponível -->
+      <div class="update-banner" id="update-banner" style="display: none;">
+        <div class="update-banner-left" id="update-banner-trigger">
+          <span class="update-banner-dot"></span>
+          <span class="update-banner-text" id="update-banner-text">Nova atualização disponível — Clique aqui para atualizar</span>
+        </div>
+        <div class="update-banner-actions">
+          <button type="button" class="btn-primary update-banner-btn" id="btn-banner-update">Atualizar agora</button>
+          <button type="button" class="btn-icon-btn" id="btn-banner-dismiss" title="Dispensar por agora">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
       
       <!-- Visão 1: Gerenciador de Credenciais -->
       <div id="view-credentials" class="app-view-panel">
@@ -189,11 +200,25 @@
             <svg class="search-icon-left" width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
             </svg>
-            <input type="text" id="input-search" class="search-input" placeholder="Buscar credenciais, serviços ou notas...">
-            <span class="search-shortcut">Ctrl K</span>
+            <input type="text" id="input-search" class="search-input" placeholder="Filtrar credenciais, serviços, usuários ou notas...">
+            <button type="button" class="search-shortcut" id="btn-open-palette" title="Abrir Paleta de Comandos (Ctrl+K)">Ctrl K</button>
           </div>
 
           <div class="toolbar-actions">
+            <div class="view-switcher" role="group" aria-label="Modo de visualização">
+              <button type="button" class="view-switch-btn active" id="btn-view-grid" data-view="grid" title="Visualização em Grade">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
+                </svg>
+              </button>
+              <button type="button" class="view-switch-btn" id="btn-view-list" data-view="list" title="Visualização em Lista Compacta">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
+                  <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                </svg>
+              </button>
+            </div>
+
             <button class="btn-primary" id="btn-add-credential">
               <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
               Nova credencial
@@ -203,45 +228,48 @@
 
         <!-- Barra de Filtros (Tópicos) -->
         <div class="filter-bar">
-          <div class="filter-pill active" data-filter="all">
-            <span>Todas as credenciais</span>
+          <div class="filter-pills-group">
+            <div class="filter-pill active" data-filter="all">
+              <span>Todas as credenciais</span>
+            </div>
+            <div class="filter-pill" data-filter="favorites">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+              </svg>
+              <span>Favoritos</span>
+            </div>
+            <div class="filter-pill" data-filter="totp">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <circle cx="7.5" cy="15.5" r="4.5"/>
+                <path d="m11 12 8.5-8.5M16 7l2 2M18 5l2 2"/>
+              </svg>
+              <span>Com 2FA / TOTP</span>
+            </div>
+            <div class="filter-pill" data-filter="weak">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e5a962" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
+                <line x1="12" y1="9" x2="12" y2="13"/>
+                <line x1="12" y1="17" x2="12.01" y2="17"/>
+              </svg>
+              <span>Senhas vulneráveis</span>
+            </div>
+            <div class="filter-pill" data-filter="reused">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
+                <path d="M21 3v5h-5"/>
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
+                <path d="M3 21v-5h5"/>
+              </svg>
+              <span>Senhas reutilizadas</span>
+            </div>
+            <div class="filter-pill" data-filter="sem_totp">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+              </svg>
+              <span>Sem 2FA</span>
+            </div>
           </div>
-          <div class="filter-pill" data-filter="favorites">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-            </svg>
-            <span>Favoritos</span>
-          </div>
-          <div class="filter-pill" data-filter="totp">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <circle cx="7.5" cy="15.5" r="4.5"/>
-              <path d="m11 12 8.5-8.5M16 7l2 2M18 5l2 2"/>
-            </svg>
-            <span>Com 2FA / TOTP</span>
-          </div>
-          <div class="filter-pill" data-filter="weak">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e5a962" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-              <line x1="12" y1="9" x2="12" y2="13"/>
-              <line x1="12" y1="17" x2="12.01" y2="17"/>
-            </svg>
-            <span>Senhas vulneráveis</span>
-          </div>
-          <div class="filter-pill" data-filter="reused">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
-              <path d="M21 3v5h-5"/>
-              <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
-              <path d="M3 21v-5h5"/>
-            </svg>
-            <span>Senhas reutilizadas</span>
-          </div>
-          <div class="filter-pill" data-filter="sem_totp">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-              <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-            </svg>
-            <span>Sem 2FA</span>
-          </div>
+          <div class="results-counter" id="results-counter">0 credenciais</div>
         </div>
 
         <!-- Viewport de Cards -->
@@ -610,138 +638,210 @@
     </div>
   </div>
 
-  <!-- Modal: Configurações de Segurança -->
+  <!-- Modal: Configurações de Segurança (com Abas) -->
   <div class="modal-backdrop" id="modal-settings">
-    <div class="modal-content" style="max-width: 480px; width: 92%;">
+    <div class="modal-content settings-modal-content">
       <div class="modal-header-row">
         <div class="modal-heading" style="display: flex; align-items: center; gap: 8px;">
           <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2">
             <circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
           </svg>
-          Configurações de Segurança
+          Central de Configurações
         </div>
         <button class="btn-icon-btn" id="btn-close-settings-modal">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
         </button>
       </div>
 
+      <!-- Abas de Configuração -->
+      <div class="settings-tabs" role="tablist">
+        <button type="button" class="settings-tab active" data-settings-tab="security">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+          <span>Segurança</span>
+        </button>
+        <button type="button" class="settings-tab" data-settings-tab="desktop">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="14" rx="2"/><line x1="8" y1="21" x2="16" y2="21"/><line x1="12" y1="18" x2="12" y2="21"/></svg>
+          <span>Auto-Type</span>
+        </button>
+        <button type="button" class="settings-tab" data-settings-tab="browser">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><circle cx="12" cy="12" r="10"/><line x1="2" y1="12" x2="22" y2="12"/><path d="M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <span>Navegador</span>
+        </button>
+        <button type="button" class="settings-tab" data-settings-tab="privacy">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          <span>Privacidade</span>
+        </button>
+      </div>
+
       <form id="settings-form" onsubmit="return false;">
-        <!-- Configuração: Auto-Bloqueio -->
-        <div class="form-field" style="margin-bottom: 20px;">
-          <label class="field-label" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>Auto-bloqueio por inatividade</span>
-            <span class="badge-tag" style="background: rgba(184, 145, 83, 0.15); color: var(--gold-primary); font-size: 10px; padding: 2px 6px; border-radius: 4px;">Segurança</span>
-          </label>
-          <select id="setting-auto-lock" class="input-styled select-styled">
-            <option value="1">1 minuto (Máxima Segurança / Teste)</option>
-            <option value="5" selected>5 minutos (Recomendado)</option>
-            <option value="15">15 minutos</option>
-            <option value="30">30 minutos</option>
-            <option value="60">1 hora</option>
-            <option value="0">Desativado (Nunca bloquear)</option>
-          </select>
-          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 5px;">
-            Tranca o cofre e higieniza chaves da memória RAM se nenhuma atividade for detectada.
-          </span>
+        <!-- Aba 1: Segurança -->
+        <div class="settings-tab-panel active" id="settings-panel-security">
+          <div class="form-field">
+            <label class="field-label settings-label-row">
+              <span>Auto-bloqueio por inatividade</span>
+              <span class="badge-tag">Sessão</span>
+            </label>
+            <select id="setting-auto-lock" class="input-styled select-styled">
+              <option value="1">1 minuto (Máxima Segurança / Teste)</option>
+              <option value="5" selected>5 minutos (Recomendado)</option>
+              <option value="15">15 minutos</option>
+              <option value="30">30 minutos</option>
+              <option value="60">1 hora</option>
+              <option value="0">Desativado (Nunca bloquear)</option>
+            </select>
+            <span class="field-hint">
+              Tranca o cofre e higieniza chaves da memória RAM se nenhuma atividade for detectada.
+            </span>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label settings-label-row">
+              <span>Limpeza da Área de Transferência</span>
+              <span class="badge-tag">Clipboard</span>
+            </label>
+            <select id="setting-clipboard-clear" class="input-styled select-styled">
+              <option value="10">10 segundos</option>
+              <option value="15" selected>15 segundos (Padrão)</option>
+              <option value="30">30 segundos</option>
+              <option value="60">60 segundos</option>
+            </select>
+            <span class="field-hint">
+              Tempo decorrido até que senhas e códigos 2FA copiados sejam apagados automaticamente da memória do sistema.
+            </span>
+          </div>
         </div>
 
-        <!-- Configuração: Limpeza Clipboard -->
-        <div class="form-field" style="margin-bottom: 20px;">
-          <label class="field-label" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>Limpeza da Área de Transferência</span>
-            <span class="badge-tag" style="background: rgba(184, 145, 83, 0.15); color: var(--gold-primary); font-size: 10px; padding: 2px 6px; border-radius: 4px;">Privacidade</span>
-          </label>
-          <select id="setting-clipboard-clear" class="input-styled select-styled">
-            <option value="10">10 segundos</option>
-            <option value="15" selected>15 segundos (Padrão)</option>
-            <option value="30">30 segundos</option>
-            <option value="60">60 segundos</option>
-          </select>
-          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 5px;">
-            Tempo decorrido até que senhas copiadas sejam totalmente apagadas da memória do sistema.
-          </span>
+        <!-- Aba 2: Desktop & Auto-Type -->
+        <div class="settings-tab-panel" id="settings-panel-desktop">
+          <div class="form-field">
+            <label class="field-label settings-label-row">
+              <span>Bandeja do Sistema (System Tray)</span>
+              <span class="badge-tag">Desktop</span>
+            </label>
+            <label class="checkbox-label" style="margin-top: 6px;">
+              <input type="checkbox" id="setting-minimize-tray" checked>
+              Minimizar para a bandeja ao fechar a janela
+            </label>
+            <span class="field-hint">
+              Mantém o AegisCore protegido em segundo plano no relógio do Windows ao clicar no X.
+            </span>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label settings-label-row">
+              <span>Auto-Type (Preenchimento Universal)</span>
+              <span class="badge-tag">Ctrl+Alt+V</span>
+            </label>
+            <label class="checkbox-label" style="margin-top: 6px;">
+              <input type="checkbox" id="setting-autotype-enter" checked>
+              Pressionar [Enter] automaticamente após digitar a senha
+            </label>
+            <span class="field-hint">
+              Envia o formulário de login automaticamente após preencher usuário e senha na janela anterior.
+            </span>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label settings-label-row">
+              <span>Atraso de Digitação (Auto-Type Delay)</span>
+              <span class="badge-tag">Foco</span>
+            </label>
+            <select id="setting-autotype-delay" class="input-styled select-styled">
+              <option value="300">300 ms (Rápido)</option>
+              <option value="500" selected>500 ms (Padrão Recomendado)</option>
+              <option value="1000">1000 ms (1 segundo)</option>
+              <option value="1500">1500 ms (1.5 segundos)</option>
+            </select>
+            <span class="field-hint">
+              Tempo de espera após minimizar o AegisCore para garantir que o cursor esteja ativo no campo de destino.
+            </span>
+          </div>
         </div>
 
-        <!-- Configuração: Minimizar para Bandeja -->
-        <div class="form-field" style="margin-bottom: 20px;">
-          <label class="field-label" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>Bandeja do Sistema (System Tray)</span>
-            <span class="badge-tag" style="background: rgba(184, 145, 83, 0.15); color: var(--gold-primary); font-size: 10px; padding: 2px 6px; border-radius: 4px;">Desktop</span>
-          </label>
-          <label class="checkbox-label" style="margin-top: 6px;">
-            <input type="checkbox" id="setting-minimize-tray" checked>
-            Minimizar para a bandeja ao fechar a janela
-          </label>
-          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 5px;">
-            Mantém o AegisCore ativo em segundo plano no relógio do Windows ao clicar no X. O menu de contexto na bandeja permite reabrir, bloquear ou sair definitivamente.
-          </span>
+        <!-- Aba 3: Navegador (Companion Server) -->
+        <div class="settings-tab-panel" id="settings-panel-browser">
+          <div class="form-field">
+            <label class="field-label settings-label-row">
+              <span>Integração de Navegador (Companion Server)</span>
+              <span class="badge-tag" id="companion-status-badge" style="background: rgba(34, 197, 94, 0.15); color: #4ade80;">Ativo</span>
+            </label>
+            <label class="checkbox-label" style="margin-top: 6px;">
+              <input type="checkbox" id="setting-browser-integration" checked>
+              Habilitar servidor local seguro para extensões de navegador
+            </label>
+            <span class="field-hint">
+              Permite que a extensão oficial do AegisCore preencha logins no Chrome, Edge, Brave e Firefox via loopback (127.0.0.1).
+            </span>
+          </div>
+
+          <div class="form-field" id="container-companion-port">
+            <label class="field-label settings-label-row">
+              <span>Porta do Servidor Local (Loopback)</span>
+              <span class="badge-tag">127.0.0.1</span>
+            </label>
+            <input type="number" id="setting-companion-port" class="input-styled" min="1024" max="65535" value="18291">
+            <span class="field-hint">
+              Porta local padrão: 18291. Comunicação estritamente local autenticada por token.
+            </span>
+          </div>
+
+          <div class="form-field" id="container-paired-clients">
+            <label class="field-label settings-label-row">
+              <span>Navegadores e Extensões Autorizadas</span>
+              <span class="badge-tag" id="companion-paired-count">0 conectadas</span>
+            </label>
+            <div id="companion-paired-list" class="paired-list-box">
+              <div style="color: var(--text-muted); text-align: center; padding: 8px;">Nenhuma extensão conectada ainda.</div>
+            </div>
+          </div>
         </div>
 
-        <!-- Configuração: Auto-Type Global -->
-        <div class="form-field" style="margin-bottom: 20px;">
-          <label class="field-label" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>Auto-Type (Preenchimento Universal)</span>
-            <span class="badge-tag" style="background: rgba(184, 145, 83, 0.15); color: var(--gold-primary); font-size: 10px; padding: 2px 6px; border-radius: 4px;">Ctrl+Alt+V</span>
-          </label>
-          <label class="checkbox-label" style="margin-top: 6px;">
-            <input type="checkbox" id="setting-autotype-enter" checked>
-            Pressionar [Enter] automaticamente após digitar a senha
-          </label>
-          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 5px;">
-            Simula o envio automático do formulário de login no navegador ou aplicativo após preencher o usuário e senha.
-          </span>
-        </div>
+        <!-- Aba 4: Privacidade & Visual -->
+        <div class="settings-tab-panel" id="settings-panel-privacy">
+          <div class="form-field">
+            <label class="field-label settings-label-row">
+              <span>Modo 100% Offline (Favicons Externos)</span>
+              <span class="badge-tag">Privacidade</span>
+            </label>
+            <label class="checkbox-label" style="margin-top: 6px;">
+              <input type="checkbox" id="setting-fetch-favicons">
+              Buscar logotipos de sites via internet (Google Favicons)
+            </label>
+            <span class="field-hint">
+              Desativado por padrão para garantir operação 100% offline sem enviar nomes de domínios a servidores externos. Quando desativado, o AegisCore gera monogramas geométricos locais.
+            </span>
+          </div>
 
-        <div class="form-field" style="margin-bottom: 24px;">
-          <label class="field-label" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>Atraso de Digitação (Auto-Type Delay)</span>
-            <span class="badge-tag" style="background: rgba(184, 145, 83, 0.15); color: var(--gold-primary); font-size: 10px; padding: 2px 6px; border-radius: 4px;">Foco</span>
-          </label>
-          <select id="setting-autotype-delay" class="input-styled select-styled">
-            <option value="300">300 ms (Rápido)</option>
-            <option value="500" selected>500 ms (Padrão Recomendado)</option>
-            <option value="1000">1000 ms (1 segundo)</option>
-            <option value="1500">1500 ms (1.5 segundos)</option>
-          </select>
-          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 5px;">
-            Tempo de espera após minimizar o AegisCore para garantir que o cursor esteja ativo no campo de login de destino.
-          </span>
-        </div>
+          <div class="form-field">
+            <label class="field-label settings-label-row">
+              <span>Visualização Padrão das Credenciais</span>
+              <span class="badge-tag">Interface</span>
+            </label>
+            <select id="setting-view-mode" class="input-styled select-styled">
+              <option value="grid" selected>Grade de Cards (Padrão)</option>
+              <option value="list">Lista Compacta (Alta Densidade)</option>
+            </select>
+            <span class="field-hint">
+              Você também pode alternar instantaneamente pela barra superior ou pela Paleta de Comandos (Ctrl+K).
+            </span>
+          </div>
 
-        <!-- Configuração: Integração com Navegadores (Companion Server) -->
-        <div class="form-field" style="margin-bottom: 20px;">
-          <label class="field-label" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>Integração de Navegador (Companion Server)</span>
-            <span class="badge-tag" id="companion-status-badge" style="background: rgba(34, 197, 94, 0.15); color: #4ade80; font-size: 10px; padding: 2px 6px; border-radius: 4px;">🟢 Ativo</span>
-          </label>
-          <label class="checkbox-label" style="margin-top: 6px;">
-            <input type="checkbox" id="setting-browser-integration" checked>
-            Habilitar servidor local seguro para extensões de navegador
-          </label>
-          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 5px;">
-            Permite que a extensão AegisCore oficial detecte e preencha formulários de login no Chrome, Edge, Brave e Firefox via 127.0.0.1.
-          </span>
-        </div>
-
-        <div class="form-field" style="margin-bottom: 20px;" id="container-companion-port">
-          <label class="field-label" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>Porta do Servidor Local (Loopback)</span>
-            <span class="badge-tag" style="background: rgba(184, 145, 83, 0.15); color: var(--gold-primary); font-size: 10px; padding: 2px 6px; border-radius: 4px;">127.0.0.1</span>
-          </label>
-          <input type="number" id="setting-companion-port" class="input-styled" min="1024" max="65535" value="18291" style="width: 100%;">
-          <span style="font-size: 11px; color: var(--text-muted); display: block; margin-top: 5px;">
-            Porta local padrão: 18291. As extensões se comunicam através de requisições autenticadas por token.
-          </span>
-        </div>
-
-        <!-- Lista de Extensões Pareadas -->
-        <div class="form-field" style="margin-bottom: 24px;" id="container-paired-clients">
-          <label class="field-label" style="display: flex; align-items: center; justify-content: space-between;">
-            <span>Navegadores e Extensões Autorizadas</span>
-            <span class="badge-tag" id="companion-paired-count" style="background: rgba(184, 145, 83, 0.15); color: var(--gold-primary); font-size: 10px; padding: 2px 6px; border-radius: 4px;">0 conectadas</span>
-          </label>
-          <div id="companion-paired-list" style="background: rgba(0, 0, 0, 0.3); border: 1px solid var(--border-card); border-radius: 6px; padding: 8px; max-height: 120px; overflow-y: auto; margin-top: 6px; font-size: 12px;">
-            <div style="color: var(--text-muted); text-align: center; padding: 8px;">Nenhuma extensão conectada ainda.</div>
+          <div class="form-field">
+            <label class="field-label settings-label-row">
+              <span>Atualizações do AegisCore</span>
+              <span class="badge-tag" id="settings-version-tag">v2.1.0</span>
+            </label>
+            <label class="checkbox-label" style="margin-top: 6px;">
+              <input type="checkbox" id="setting-auto-check-updates" checked>
+              Verificar novas versões no GitHub Releases ao abrir
+            </label>
+            <div class="update-check-row">
+              <button type="button" class="btn-secondary" id="btn-check-updates-now">
+                <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/></svg>
+                Verificar atualizações agora
+              </button>
+              <span class="update-check-status" id="update-check-status"></span>
+            </div>
           </div>
         </div>
 
@@ -797,15 +897,130 @@
     </div>
   </div>
 
-  <!-- Toast Notificação -->
-  <div class="toast-badge" id="clipboard-toast">
-    <div class="toast-icon">
-      <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
-        <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
-      </svg>
+  <!-- Gaveta Lateral de Inspeção (Vault Inspector Drawer) -->
+  <div class="drawer-backdrop" id="detail-drawer-backdrop">
+    <aside class="detail-drawer" id="detail-drawer" aria-label="Detalhes da credencial">
+      <div class="drawer-header">
+        <div class="drawer-brand">
+          <div class="service-badge drawer-badge" id="drawer-service-badge"></div>
+          <div class="drawer-title-group">
+            <h2 class="drawer-title" id="drawer-service-name">Serviço</h2>
+            <div class="drawer-subtitle" id="drawer-service-meta">Atualizado em —</div>
+          </div>
+        </div>
+        <div class="drawer-header-actions">
+          <button type="button" class="btn-star" id="drawer-btn-fav" title="Favoritar">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
+          </button>
+          <button type="button" class="btn-icon-btn" id="drawer-btn-close" title="Fechar (Esc)">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+          </button>
+        </div>
+      </div>
+
+      <div class="drawer-body" id="drawer-body-content">
+        <!-- Preenchido dinamicamente pelo JS -->
+      </div>
+
+      <div class="drawer-footer">
+        <button type="button" class="btn-secondary" id="drawer-btn-edit">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+          Editar
+        </button>
+        <button type="button" class="btn-primary" id="drawer-btn-autotype" style="flex: 1; justify-content: center;">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6.01" y2="8"/><line x1="10" y1="8" x2="10.01" y2="8"/><line x1="14" y1="8" x2="14.01" y2="8"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+          Auto-Type (Ctrl+Alt+V)
+        </button>
+        <button type="button" class="btn-danger-ghost" id="drawer-btn-delete" title="Excluir credencial">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+        </button>
+      </div>
+    </aside>
+  </div>
+
+  <!-- Paleta de Comandos (Command Palette Ctrl+K) -->
+  <div class="palette-backdrop" id="command-palette-backdrop">
+    <div class="command-palette" role="dialog" aria-modal="true" aria-label="Paleta de Comandos">
+      <div class="palette-search-row">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2">
+          <circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/>
+        </svg>
+        <input type="text" id="palette-input" class="palette-input" placeholder="Buscar credencial ou executar comando..." autocomplete="off">
+        <span class="palette-kbd">ESC</span>
+      </div>
+      <div class="palette-results" id="palette-results">
+        <!-- Renderizado via JS -->
+      </div>
+      <div class="palette-footer">
+        <span><kbd>↑</kbd><kbd>↓</kbd> Navegar</span>
+        <span><kbd>Enter</kbd> Abrir / Executar</span>
+        <span><kbd>Shift+Enter</kbd> Copiar Senha</span>
+        <span><kbd>Alt+Enter</kbd> Auto-Type</span>
+      </div>
     </div>
-    <div class="toast-text" id="toast-message">Senha copiada com segurança</div>
-    <div class="toast-countdown" id="toast-timer">15s</div>
+  </div>
+
+  <!-- Modal: Nova Atualização Disponível (Auto-Updater) -->
+  <div class="modal-backdrop" id="modal-update">
+    <div class="modal-content" style="width: 480px;">
+      <div class="modal-header-row">
+        <div class="modal-heading" style="display: flex; align-items: center; gap: 8px;">
+          <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2">
+            <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="7 10 12 15 17 10"/><line x1="12" y1="15" x2="12" y2="3"/>
+          </svg>
+          Atualização do AegisCore
+        </div>
+        <button class="btn-icon-btn" id="btn-close-update-modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div class="update-version-pill-row">
+        <span class="update-ver-chip" id="update-current-ver">v2.1.0</span>
+        <span style="color: var(--gold-primary); font-family: var(--font-mono);">→</span>
+        <span class="update-ver-chip latest" id="update-latest-ver">v2.2.0</span>
+      </div>
+
+      <div class="update-notes-box" id="update-modal-notes">
+        Nova versão pronta para instalação segura. Seu cofre em %APPDATA%\AegisCore permanece intacto.
+      </div>
+
+      <div class="update-progress-wrap" id="update-progress-wrap" style="display: none;">
+        <div class="entropy-track" style="height: 5px;">
+          <div class="entropy-fill" id="update-progress-fill" style="width: 0%; background: var(--gold-primary);"></div>
+        </div>
+        <div class="entropy-caption" style="margin-top: 6px;">
+          <span id="update-progress-text">Baixando instalador oficial...</span>
+          <span id="update-progress-pct">0%</span>
+        </div>
+      </div>
+
+      <div class="auth-error-box" id="update-modal-error"></div>
+
+      <div class="modal-actions-row">
+        <button type="button" class="btn-ghost" id="btn-update-open-github">Ver no GitHub</button>
+        <button type="button" class="btn-secondary" id="btn-update-later">Depois</button>
+        <button type="button" class="btn-primary" id="btn-update-install">Baixar e Atualizar Agora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notificação com Barra de Progresso -->
+  <div class="toast-badge" id="clipboard-toast">
+    <div class="toast-main-row">
+      <div class="toast-icon">
+        <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2">
+          <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
+        </svg>
+      </div>
+      <div class="toast-text" id="toast-message">Senha copiada com segurança</div>
+      <div class="toast-countdown" id="toast-timer">15s</div>
+    </div>
+    <div class="toast-progress-track">
+      <div class="toast-progress-bar" id="toast-progress-bar"></div>
+    </div>
   </div>
 
   <script src="app.js"></script>

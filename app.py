@@ -19,6 +19,7 @@ import pystray
 from PIL import Image
 
 import vault_core
+import updater
 from companion_server import CompanionServer
 
 
@@ -38,10 +39,16 @@ class VaultApi:
         self._pending_pair_code: str | None = None
         self._pending_pair_client: str | None = None
         self._pending_pair_time: float = 0
+        self._exit_callback: Any | None = None
+        self._latest_update_info: dict | None = None
 
     def set_window(self, window):
         """Define a referência para a janela ativa do pywebview para diálogos do sistema."""
         self._window = window
+
+    def set_exit_callback(self, callback):
+        """Define callback de encerramento gracioso (ex: usado pelo Auto-Updater)."""
+        self._exit_callback = callback
 
     def check_vault_status(self) -> dict:
         """Verifica se o cofre local já foi criado no disco."""
@@ -622,6 +629,81 @@ class VaultApi:
         except Exception as e:
             return {"success": False, "error": f"Erro ao salvar arquivo: {str(e)}"}
 
+    def get_app_version(self) -> dict:
+        """Retorna a versão atual do AegisCore."""
+        return {"version": updater.APP_VERSION}
+
+    def check_for_updates(self) -> dict:
+        """Consulta o GitHub Releases por uma nova versão do AegisCore."""
+        info = updater.check_for_updates(updater.APP_VERSION)
+        if info.get("success"):
+            self._latest_update_info = info
+        return info
+
+    def install_update(self) -> dict:
+        """
+        Baixa o instalador oficial da última release, valida SHA-256,
+        higieniza o cofre em memória, dispara o instalador silencioso e encerra o app.
+        """
+        info = self._latest_update_info
+        if not info or not info.get("update_available"):
+            info = updater.check_for_updates(updater.APP_VERSION)
+            if info.get("success"):
+                self._latest_update_info = info
+
+        if not info or not info.get("success"):
+            return {"success": False, "error": (info or {}).get("error", "Falha ao obter dados da atualização.")}
+
+        if not info.get("update_available"):
+            return {"success": False, "error": "O AegisCore já está na versão mais recente."}
+
+        installer_url = info.get("installer_url") or ""
+        installer_name = info.get("installer_name") or f"AegisCore-v{info.get('latest_version', '')}-Setup.exe"
+        checksum_url = info.get("checksum_url") or ""
+
+        if not installer_url:
+            return {
+                "success": False,
+                "error": "Instalador .exe ainda não anexado nesta release. Abra a página do GitHub para baixar.",
+                "release_url": info.get("release_url", ""),
+            }
+
+        def report_progress(pct: int):
+            if self._window:
+                try:
+                    self._window.evaluate_js(
+                        f"window.onUpdateDownloadProgress && window.onUpdateDownloadProgress({int(pct)})"
+                    )
+                except Exception:
+                    pass
+
+        dl = updater.download_and_verify_installer(
+            installer_url=installer_url,
+            installer_name=installer_name,
+            checksum_url=checksum_url or None,
+            progress_cb=report_progress,
+        )
+        if not dl.get("success"):
+            return dl
+
+        # Higieniza chaves/senhas da RAM antes de lançar o instalador
+        self.lock_vault()
+
+        launch_res = updater.launch_installer(dl["path"])
+        if not launch_res.get("success"):
+            return launch_res
+
+        if self._exit_callback:
+            t = threading.Timer(0.5, self._exit_callback)
+            t.daemon = True
+            t.start()
+
+        return {
+            "success": True,
+            "verified": dl.get("verified", False),
+            "version": info.get("latest_version", ""),
+        }
+
 
 
 class TrayIconManager:
@@ -934,6 +1016,7 @@ def main():
     api.set_window(window)
 
     tray_mgr = TrayIconManager(api, window, icon_path)
+    api.set_exit_callback(tray_mgr.exit_app)
     window.events.closing += tray_mgr.on_closing
     tray_mgr.start()
 

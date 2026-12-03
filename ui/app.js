@@ -3,6 +3,9 @@ let state = {
   entries: [],
   filter: '',
   categoryFilter: 'all',
+  viewMode: 'grid',
+  selectedEntryId: null,
+  drawerPassVisible: false,
   clipboardTimer: null,
   pendingDeleteId: null,
   draggedId: null,
@@ -15,11 +18,19 @@ let state = {
     minimize_to_tray: true,
     autotype_press_enter: true,
     autotype_delay_ms: 500,
+    view_mode: 'grid',
+    fetch_favicons: false,
+    auto_check_updates: true,
   },
   generatorMode: 'password',
   inactivityTimer: null,
   lastActivityThrottle: 0,
   pendingCompanionCode: null,
+  paletteOpen: false,
+  paletteItems: [],
+  paletteIndex: 0,
+  updateInfo: null,
+  updateDownloading: false,
 };
 
 // Comunicação com API Python
@@ -49,6 +60,7 @@ document.addEventListener('DOMContentLoaded', () => {
 async function initApp() {
   await loadSettings();
   setupInactivityListeners();
+  loadAppVersionLabel();
 
   const status = await callApi('check_vault_status');
   if (!status) return;
@@ -246,19 +258,113 @@ function setupEventListeners() {
     });
   }
 
-  // Busca rápida (com atalho Ctrl+K ou Ctrl+F)
+  // Busca rápida (Ctrl+F foca filtro; Ctrl+K abre Paleta de Comandos)
   const searchInput = document.getElementById('input-search');
   searchInput.addEventListener('input', (e) => {
     state.filter = e.target.value.trim().toLowerCase();
     renderCards();
   });
 
+  const btnOpenPalette = document.getElementById('btn-open-palette');
+  if (btnOpenPalette) {
+    btnOpenPalette.addEventListener('click', () => openCommandPalette());
+  }
+
+  // Alternância de visualização (Grade / Lista Compacta)
+  document.querySelectorAll('.view-switch-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      const mode = btn.getAttribute('data-view');
+      setViewMode(mode, true);
+    });
+  });
+
+  // Abas da Central de Configurações
+  document.querySelectorAll('.settings-tab').forEach((tab) => {
+    tab.addEventListener('click', () => {
+      switchSettingsTab(tab.getAttribute('data-settings-tab'));
+    });
+  });
+
+  // Gaveta Lateral de Inspeção (Drawer)
+  const drawerBackdrop = document.getElementById('detail-drawer-backdrop');
+  if (drawerBackdrop) {
+    drawerBackdrop.addEventListener('click', (e) => {
+      if (e.target === drawerBackdrop) closeDetailDrawer();
+    });
+  }
+  const btnDrawerClose = document.getElementById('drawer-btn-close');
+  if (btnDrawerClose) btnDrawerClose.addEventListener('click', closeDetailDrawer);
+  const btnDrawerEdit = document.getElementById('drawer-btn-edit');
+  if (btnDrawerEdit) {
+    btnDrawerEdit.addEventListener('click', () => {
+      if (state.selectedEntryId) editEntry(state.selectedEntryId);
+    });
+  }
+  const btnDrawerDelete = document.getElementById('drawer-btn-delete');
+  if (btnDrawerDelete) {
+    btnDrawerDelete.addEventListener('click', () => {
+      if (state.selectedEntryId) promptDelete(state.selectedEntryId);
+    });
+  }
+  const btnDrawerAutotype = document.getElementById('drawer-btn-autotype');
+  if (btnDrawerAutotype) {
+    btnDrawerAutotype.addEventListener('click', (e) => {
+      if (state.selectedEntryId) triggerAutoType(state.selectedEntryId, e);
+    });
+  }
+  const btnDrawerFav = document.getElementById('drawer-btn-fav');
+  if (btnDrawerFav) {
+    btnDrawerFav.addEventListener('click', (e) => {
+      if (state.selectedEntryId) toggleFavorite(state.selectedEntryId, e);
+    });
+  }
+
+  // Paleta de Comandos (Command Palette)
+  const paletteBackdrop = document.getElementById('command-palette-backdrop');
+  if (paletteBackdrop) {
+    paletteBackdrop.addEventListener('click', (e) => {
+      if (e.target === paletteBackdrop) closeCommandPalette();
+    });
+  }
+  const paletteInput = document.getElementById('palette-input');
+  if (paletteInput) {
+    paletteInput.addEventListener('input', (e) => {
+      renderCommandPalette(e.target.value);
+    });
+    paletteInput.addEventListener('keydown', handlePaletteKeydown);
+  }
+
   window.addEventListener('keydown', (e) => {
-    if ((e.ctrlKey || e.metaKey) && (e.key.toLowerCase() === 'k' || e.key.toLowerCase() === 'f')) {
+    const dashboardVisible = document.getElementById('dashboard-wrapper').style.display !== 'none';
+    if (!dashboardVisible) return;
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'k') {
       e.preventDefault();
-      if (document.getElementById('dashboard-wrapper').style.display !== 'none') {
-        searchInput.focus();
-        searchInput.select();
+      if (state.paletteOpen) {
+        closeCommandPalette();
+      } else {
+        openCommandPalette();
+      }
+      return;
+    }
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'f') {
+      e.preventDefault();
+      searchInput.focus();
+      searchInput.select();
+      return;
+    }
+
+    if (e.key === 'Escape') {
+      if (state.paletteOpen) {
+        e.preventDefault();
+        closeCommandPalette();
+        return;
+      }
+      if (state.selectedEntryId) {
+        e.preventDefault();
+        closeDetailDrawer();
+        return;
       }
     }
   });
@@ -340,11 +446,12 @@ function setupEventListeners() {
   if (btnRejectPair) btnRejectPair.addEventListener('click', rejectCompanionPair);
 
   // Fechamento de modais ao clicar no backdrop (fora da janela modal)
-  ['modal-entry', 'modal-gen', 'modal-delete', 'modal-io', 'modal-settings', 'modal-companion-pair'].forEach((id) => {
+  ['modal-entry', 'modal-gen', 'modal-delete', 'modal-io', 'modal-settings', 'modal-companion-pair', 'modal-update'].forEach((id) => {
     const backdrop = document.getElementById(id);
     if (backdrop) {
       backdrop.addEventListener('click', (e) => {
         if (e.target === backdrop) {
+          if (id === 'modal-update' && state.updateDownloading) return;
           backdrop.classList.remove('active');
           if (id === 'modal-delete') state.pendingDeleteId = null;
           if (id === 'modal-companion-pair') state.pendingCompanionCode = null;
@@ -352,6 +459,35 @@ function setupEventListeners() {
       });
     }
   });
+
+  // Auto-Updater (Banner, Modal e Botão nas Configurações)
+  const btnBannerUpdate = document.getElementById('btn-banner-update');
+  if (btnBannerUpdate) btnBannerUpdate.addEventListener('click', () => openUpdateModal());
+  const bannerTrigger = document.getElementById('update-banner-trigger');
+  if (bannerTrigger) bannerTrigger.addEventListener('click', () => openUpdateModal());
+  const btnBannerDismiss = document.getElementById('btn-banner-dismiss');
+  if (btnBannerDismiss) {
+    btnBannerDismiss.addEventListener('click', () => {
+      const banner = document.getElementById('update-banner');
+      if (banner) banner.style.display = 'none';
+    });
+  }
+  const btnCheckNow = document.getElementById('btn-check-updates-now');
+  if (btnCheckNow) btnCheckNow.addEventListener('click', () => checkForUpdatesManual());
+  const btnCloseUpdate = document.getElementById('btn-close-update-modal');
+  if (btnCloseUpdate) btnCloseUpdate.addEventListener('click', closeUpdateModal);
+  const btnUpdateLater = document.getElementById('btn-update-later');
+  if (btnUpdateLater) btnUpdateLater.addEventListener('click', closeUpdateModal);
+  const btnUpdateGithub = document.getElementById('btn-update-open-github');
+  if (btnUpdateGithub) {
+    btnUpdateGithub.addEventListener('click', () => {
+      if (state.updateInfo?.release_url) {
+        callApi('open_url', state.updateInfo.release_url);
+      }
+    });
+  }
+  const btnUpdateInstall = document.getElementById('btn-update-install');
+  if (btnUpdateInstall) btnUpdateInstall.addEventListener('click', handleInstallUpdate);
 }
 
 // Autenticação
@@ -408,6 +544,8 @@ async function handleSetup(e) {
 async function handleLock(isAutoLock = false) {
   stopInactivityTimer();
   stopTotpTicker();
+  closeDetailDrawer();
+  closeCommandPalette();
   await callApi('lock_vault');
   state.entries = [];
   state.filter = '';
@@ -449,11 +587,15 @@ function showDashboard() {
   document.getElementById('dashboard-wrapper').style.display = 'flex';
   const noticeBox = document.getElementById('unlock-auto-notice');
   if (noticeBox) noticeBox.style.display = 'none';
+  setViewMode(state.settings?.view_mode || 'grid', false);
   switchView('credentials');
   renderCards();
   updateHealthHud();
   startTotpTicker();
   resetInactivityTimer();
+  if (state.settings?.auto_check_updates !== false) {
+    checkForUpdatesSilent();
+  }
 }
 
 function showError(element, msg) {
@@ -461,8 +603,9 @@ function showError(element, msg) {
   element.style.display = 'block';
 }
 
-// Descoberta Inteligente de Logo por Serviço
+// Descoberta Inteligente de Logo por Serviço (respeita Modo 100% Offline)
 function getServiceLogoUrl(servico) {
+  if (!state.settings?.fetch_favicons) return '';
   if (!servico) return '';
   const clean = servico.toLowerCase().trim();
 
@@ -672,11 +815,91 @@ function getServiceUrl(entry) {
   return '';
 }
 
-// Renderização dos Cards AegisCore
+// Helpers Desert Gold 2.0: Monograma Determinístico, Força Local & Anel TOTP SVG
+function getServiceMonogramStyle(servico) {
+  const palettes = [
+    'linear-gradient(135deg, #2b2113, #19130a)',
+    'linear-gradient(135deg, #2a1e16, #18110c)',
+    'linear-gradient(135deg, #212419, #13150e)',
+    'linear-gradient(135deg, #1b2426, #101618)',
+    'linear-gradient(135deg, #291e24, #171014)',
+    'linear-gradient(135deg, #262214, #16140b)',
+  ];
+  const str = String(servico || 'AC');
+  let hash = 0;
+  for (let i = 0; i < str.length; i++) {
+    hash = (hash * 31 + str.charCodeAt(i)) >>> 0;
+  }
+  return palettes[hash % palettes.length];
+}
+
+function estimatePasswordStrength(pwd, entryId = null) {
+  if (!pwd) {
+    return { bits: 0, label: 'Vazia', cls: 'weak', color: '#64748b', percent: 0 };
+  }
+  let pool = 0;
+  if (/[a-z]/.test(pwd)) pool += 26;
+  if (/[A-Z]/.test(pwd)) pool += 26;
+  if (/[0-9]/.test(pwd)) pool += 10;
+  if (/[^a-zA-Z0-9]/.test(pwd)) pool += 32;
+  if (pool === 0) pool = 1;
+  const bits = Math.round(pwd.length * Math.log2(pool) * 10) / 10;
+
+  if (entryId && state.healthData?.reutilizadas_ids?.includes(entryId)) {
+    return { bits, label: 'Reutilizada', cls: 'reused', color: '#f97316', percent: Math.min(100, Math.max(25, bits)) };
+  }
+  if (bits < 40) return { bits, label: 'Vulnerável', cls: 'weak', color: '#ef4444', percent: 25 };
+  if (bits < 60) return { bits, label: 'Moderada', cls: 'moderate', color: '#f59e0b', percent: 50 };
+  if (bits < 80) return { bits, label: 'Forte', cls: 'strong', color: '#22c55e', percent: 75 };
+  return { bits, label: 'Impenetrável', cls: 'impenetrable', color: '#06b6d4', percent: 100 };
+}
+
+const TOTP_RING_CIRCUMFERENCE = 56.55; // 2 * PI * 9
+
+function buildTotpRingHtml(remaining) {
+  const safeRem = Math.max(0, Math.min(30, Number(remaining) || 0));
+  const offset = TOTP_RING_CIRCUMFERENCE * (1 - safeRem / 30);
+  const expiringClass = safeRem <= 5 ? 'expiring' : '';
+  return `
+    <span class="totp-ring-wrap ${expiringClass}" title="Renova em ${safeRem}s">
+      <svg class="totp-ring" viewBox="0 0 24 24">
+        <circle class="totp-ring-bg" cx="12" cy="12" r="9"></circle>
+        <circle class="totp-ring-fg" cx="12" cy="12" r="9"
+          stroke-dasharray="${TOTP_RING_CIRCUMFERENCE}"
+          stroke-dashoffset="${offset.toFixed(2)}"></circle>
+      </svg>
+      <span class="totp-ring-num">${safeRem}</span>
+    </span>
+  `;
+}
+
+function setViewMode(mode, persist = false) {
+  const normalized = mode === 'list' ? 'list' : 'grid';
+  state.viewMode = normalized;
+  state.settings.view_mode = normalized;
+
+  const container = document.getElementById('cards-container');
+  if (container) {
+    container.classList.toggle('view-list', normalized === 'list');
+  }
+
+  document.querySelectorAll('.view-switch-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-view') === normalized);
+  });
+
+  if (persist) {
+    callApi('update_settings', { view_mode: normalized }).catch(() => {});
+  }
+  renderCards();
+}
+
+// Renderização dos Cards / Lista AegisCore
 function renderCards() {
   const container = document.getElementById('cards-container');
   const emptyState = document.getElementById('empty-state');
+  const counterEl = document.getElementById('results-counter');
   container.innerHTML = '';
+  container.classList.toggle('view-list', state.viewMode === 'list');
 
   const filtered = state.entries.filter((item) => {
     if (state.filter) {
@@ -684,6 +907,7 @@ function renderCards() {
       const match =
         item.servico.toLowerCase().includes(q) ||
         (item.usuario && item.usuario.toLowerCase().includes(q)) ||
+        (item.url && item.url.toLowerCase().includes(q)) ||
         (item.notas && item.notas.toLowerCase().includes(q));
       if (!match) return false;
     }
@@ -721,15 +945,29 @@ function renderCards() {
   const totpBadge = document.getElementById('nav-count-totp');
   if (totpBadge) totpBadge.innerText = totpCount;
 
+  if (counterEl) {
+    if (filtered.length === totalCount) {
+      counterEl.innerText = `${totalCount} ${totalCount === 1 ? 'credencial' : 'credenciais'}`;
+    } else {
+      counterEl.innerText = `${filtered.length} de ${totalCount} credenciais`;
+    }
+  }
+
   if (filtered.length === 0) {
     emptyState.style.display = 'flex';
     return;
   }
   emptyState.style.display = 'none';
 
+  const remainingNow = 30 - (Math.floor(Date.now() / 1000) % 30);
+
   filtered.forEach((entry) => {
+    const isList = state.viewMode === 'list';
     const card = document.createElement('div');
-    card.className = 'credential-card';
+    card.className = isList ? 'credential-row' : 'credential-card';
+    if (state.selectedEntryId === entry.id) {
+      card.classList.add('selected');
+    }
     card.setAttribute('draggable', 'true');
     card.dataset.id = entry.id;
 
@@ -741,108 +979,171 @@ function renderCards() {
       .toUpperCase();
 
     const logoUrl = getServiceLogoUrl(entry.servico);
+    const monogramBg = getServiceMonogramStyle(entry.servico);
     const siteUrl = getServiceUrl(entry);
     const isFav = Boolean(entry.favorito);
+    const strength = estimatePasswordStrength(entry.senha, entry.id);
+    const totpCodeRaw = state.totpTokens[entry.id]?.code || '';
+    const totpFormatted = totpCodeRaw
+      ? (totpCodeRaw.length === 6 ? `${totpCodeRaw.slice(0, 3)} ${totpCodeRaw.slice(3)}` : totpCodeRaw)
+      : '--- ---';
 
-    card.innerHTML = `
-      <div>
-        <div class="card-header">
-          <div class="card-service">
-            <div class="service-badge">
-              ${logoUrl ? `<img class="service-logo" src="${logoUrl}" alt="${escapeAttr(entry.servico)}" loading="lazy" onerror="this.remove()" />` : ''}
-              <span class="service-initials">${initials}</span>
+    if (isList) {
+      card.innerHTML = `
+        <div class="row-col-service">
+          <div class="service-badge" style="background: ${monogramBg};">
+            ${logoUrl ? `<img class="service-logo" src="${logoUrl}" alt="${escapeAttr(entry.servico)}" loading="lazy" onerror="this.remove()" />` : ''}
+            <span class="service-initials">${initials}</span>
+          </div>
+          <div class="service-info">
+            <div class="service-name" title="${escapeHtml(entry.servico)}">${escapeHtml(entry.servico)}</div>
+            <div class="service-sub">${entry.atualizado_em || entry.criado_em || 'Protegido'}</div>
+          </div>
+        </div>
+
+        <div class="row-col-user" title="${escapeHtml(entry.usuario || '')}">
+          ${escapeHtml(entry.usuario || 'Não informado')}
+        </div>
+
+        <div class="row-col-meta">
+          <span class="strength-pill ${strength.cls}" title="Entropia estimada: ${strength.bits} bits">
+            <span class="strength-dot"></span>${strength.label}
+          </span>
+          ${
+            entry.totp_secret
+              ? `<button type="button" class="row-totp-chip" title="Copiar código 2FA" onclick="copyTotp('${entry.id}', event)">
+                  ${buildTotpRingHtml(remainingNow)}
+                  <span id="totp-val-${entry.id}">${totpFormatted}</span>
+                </button>`
+              : ''
+          }
+        </div>
+
+        <div class="row-col-actions">
+          <button type="button" class="btn-primary row-btn-copy" onclick="copyPassword('${entry.id}', event)">Senha</button>
+          <button type="button" class="btn-secondary row-btn-copy" onclick="copyUser('${entry.id}', event)">Usuário</button>
+          <button type="button" class="btn-icon-btn" title="Auto-Type (Ctrl+Alt+V)" onclick="triggerAutoType('${entry.id}', event)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+          </button>
+          <button type="button" class="btn-star ${isFav ? 'active' : ''}" title="${isFav ? 'Remover dos favoritos' : 'Favoritar'}" onclick="toggleFavorite('${entry.id}', event)">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+            </svg>
+          </button>
+        </div>
+
+        <div class="card-strength-bar">
+          <div class="card-strength-fill" style="width: ${strength.percent}%; background: ${strength.color};"></div>
+        </div>
+      `;
+    } else {
+      card.innerHTML = `
+        <div>
+          <div class="card-header">
+            <div class="card-service">
+              <div class="service-badge" style="background: ${monogramBg};">
+                ${logoUrl ? `<img class="service-logo" src="${logoUrl}" alt="${escapeAttr(entry.servico)}" loading="lazy" onerror="this.remove()" />` : ''}
+                <span class="service-initials">${initials}</span>
+              </div>
+              <div class="service-info">
+                <div class="service-name" title="${escapeHtml(entry.servico)}">${escapeHtml(entry.servico)}</div>
+                <div class="service-sub">${entry.criado_em ? entry.criado_em : 'Protegido'}</div>
+              </div>
             </div>
-            <div class="service-info">
-              <div class="service-name" title="${escapeHtml(entry.servico)}">${escapeHtml(entry.servico)}</div>
-              <div class="service-sub">${entry.criado_em ? entry.criado_em : 'Protegido'}</div>
+            <div class="card-header-actions">
+              ${
+                siteUrl
+                  ? `<button type="button" class="btn-launch-site" title="Abrir site no navegador (${escapeAttr(siteUrl)})" onclick="openServiceUrl('${entry.id}', event)">
+                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
+                        <polyline points="15 3 21 3 21 9"/>
+                        <line x1="10" y1="14" x2="21" y2="3"/>
+                      </svg>
+                    </button>`
+                  : ''
+              }
+              <button type="button" class="btn-star ${isFav ? 'active' : ''}" title="${isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" onclick="toggleFavorite('${entry.id}', event)">
+                <svg width="15" height="15" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                </svg>
+              </button>
+              <span class="strength-pill ${strength.cls}" title="Entropia estimada: ${strength.bits} bits">
+                <span class="strength-dot"></span>${strength.label}
+              </span>
             </div>
           </div>
-          <div class="card-header-actions">
-            ${
-              siteUrl
-                ? `<button type="button" class="btn-launch-site" title="Abrir site no navegador (${escapeAttr(siteUrl)})" onclick="openServiceUrl('${entry.id}', event)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                      <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-                      <polyline points="15 3 21 3 21 9"/>
-                      <line x1="10" y1="14" x2="21" y2="3"/>
-                    </svg>
-                  </button>`
-                : ''
-            }
-            <button type="button" class="btn-star ${isFav ? 'active' : ''}" title="${isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" onclick="toggleFavorite('${entry.id}', event)">
-              <svg width="15" height="15" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-              </svg>
+
+          <div class="card-data-section">
+            <div class="card-data-row">
+              <svg class="data-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+              <span class="data-row-text">${escapeHtml(entry.usuario || 'Não informado')}</span>
+            </div>
+
+            <div class="card-data-row">
+              <svg class="data-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+              <span class="data-row-text mono" id="pass-val-${entry.id}">••••••••••••</span>
+            </div>
+          </div>
+
+          ${
+            entry.notas
+              ? `<div class="card-notes" title="${escapeHtml(entry.notas)}">${escapeHtml(entry.notas)}</div>`
+              : ''
+          }
+
+          ${
+            entry.totp_secret
+              ? `<div class="card-totp-box">
+                  <div class="totp-left">
+                    <span class="totp-badge-icon">2FA</span>
+                    <span class="totp-token mono" id="totp-val-${entry.id}">${totpFormatted}</span>
+                    ${buildTotpRingHtml(remainingNow)}
+                  </div>
+                  <button type="button" class="btn-totp-copy" title="Copiar código 2FA de 6 dígitos" onclick="copyTotp('${entry.id}', event)">
+                    Copiar 2FA
+                  </button>
+                </div>`
+              : ''
+          }
+        </div>
+
+        <div class="card-action-bar">
+          <div class="card-action-btns-left">
+            <button class="btn-primary" onclick="copyPassword('${entry.id}', event)">
+              Copiar Senha
             </button>
-            <span class="card-tag">Aegis Vault</span>
+            <button class="btn-secondary" onclick="copyUser('${entry.id}', event)">
+              Usuário
+            </button>
+            <button class="btn-icon-btn" title="Mostrar/Ocultar" onclick="toggleCardPassword('${entry.id}', null, event)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+            </button>
+            <button class="btn-icon-btn" title="Auto-Type (Digitar Credenciais no Aplicativo ou Navegador Anterior)" onclick="triggerAutoType('${entry.id}', event)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+            </button>
+          </div>
+
+          <div class="card-action-btns-right">
+            <button class="btn-icon-btn" title="Editar" onclick="editEntry('${entry.id}', event)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+            </button>
+            <button class="btn-danger-ghost" title="Excluir" onclick="promptDelete('${entry.id}', null, event)">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+            </button>
           </div>
         </div>
 
-        <div class="card-data-section">
-          <div class="card-data-row">
-            <svg class="data-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-            <span class="data-row-text">${escapeHtml(entry.usuario || 'Não informado')}</span>
-          </div>
-
-          <div class="card-data-row">
-            <svg class="data-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-            <span class="data-row-text mono" id="pass-val-${entry.id}">••••••••••••</span>
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2.5"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><polyline points="9 12 11 14 15 10"/></svg>
-          </div>
+        <div class="card-strength-bar">
+          <div class="card-strength-fill" style="width: ${strength.percent}%; background: ${strength.color};"></div>
         </div>
+      `;
+    }
 
-        ${
-          entry.notas
-            ? `<div class="card-notes" title="${escapeHtml(entry.notas)}">${escapeHtml(entry.notas)}</div>`
-            : ''
-        }
-
-        ${
-          entry.totp_secret
-            ? `<div class="card-totp-box">
-                <div class="totp-left">
-                  <span class="totp-badge-icon">2FA</span>
-                  <span class="totp-token mono" id="totp-val-${entry.id}">${state.totpTokens[entry.id]?.code ? (state.totpTokens[entry.id].code.length === 6 ? state.totpTokens[entry.id].code.slice(0, 3) + ' ' + state.totpTokens[entry.id].code.slice(3) : state.totpTokens[entry.id].code) : '--- ---'}</span>
-                  <span class="totp-countdown" id="totp-time-${entry.id}">${30 - (Math.floor(Date.now() / 1000) % 30)}s</span>
-                </div>
-                <button type="button" class="btn-totp-copy" title="Copiar código 2FA de 6 dígitos" onclick="copyTotp('${entry.id}', event)">
-                  Copiar 2FA
-                </button>
-              </div>`
-            : ''
-        }
-      </div>
-
-      <div class="card-action-bar">
-        <div class="card-action-btns-left">
-          <button class="btn-primary" onclick="copyPassword('${entry.id}')">
-            Copiar Senha
-          </button>
-          <button class="btn-secondary" onclick="copyUser('${entry.id}')">
-            Usuário
-          </button>
-          <button class="btn-icon-btn" title="Mostrar/Ocultar" onclick="toggleCardPassword('${entry.id}')">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-          </button>
-          <button class="btn-icon-btn" title="Auto-Type (Digitar Credenciais no Aplicativo ou Navegador Anterior)" onclick="triggerAutoType('${entry.id}', event)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
-          </button>
-        </div>
-
-        <div class="card-action-btns-right">
-          <button class="btn-icon-btn" title="Editar" onclick="editEntry('${entry.id}')">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-          </button>
-          <button class="btn-danger-ghost" title="Excluir" onclick="promptDelete('${entry.id}')">
-            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-          </button>
-        </div>
-      </div>
-    `;
-
-    // Define credencial como ativa ao interagir com o card
-    card.addEventListener('click', () => {
+    // Define credencial como ativa e abre Gaveta de Inspeção ao clicar fora dos botões
+    card.addEventListener('click', (e) => {
       callApi('set_active_entry', entry.id);
+      if (e.target.closest('button, a, input')) return;
+      openDetailDrawer(entry.id);
     });
 
     // Listeners de Drag and Drop
@@ -860,7 +1161,7 @@ function renderCards() {
     card.addEventListener('dragend', () => {
       state.draggedId = null;
       card.classList.remove('dragging');
-      document.querySelectorAll('.credential-card').forEach((c) => c.classList.remove('drag-over'));
+      document.querySelectorAll('.credential-card, .credential-row').forEach((c) => c.classList.remove('drag-over'));
     });
 
     card.addEventListener('dragover', (e) => {
@@ -905,7 +1206,11 @@ function renderCards() {
 }
 
 // Ações do Usuário
-window.toggleCardPassword = function (id, rawPassword) {
+window.toggleCardPassword = function (id, rawPassword, event) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
   const el = document.getElementById(`pass-val-${id}`);
   if (!el) return;
   const entry = state.entries.find((e) => e.id === id);
@@ -917,11 +1222,15 @@ window.toggleCardPassword = function (id, rawPassword) {
     el.style.color = '#ffffff';
   } else {
     el.innerText = '••••••••••••';
-    el.style.color = 'var(--text-primary)';
+    el.style.color = 'var(--gold-sand)';
   }
 };
 
-window.copyUser = async function (idOrUser) {
+window.copyUser = async function (idOrUser, event) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
   let user = idOrUser;
   const entry = state.entries.find((e) => e.id === idOrUser);
   if (entry) user = entry.usuario;
@@ -930,7 +1239,11 @@ window.copyUser = async function (idOrUser) {
   triggerToast('Usuário copiado para a área de transferência', 3);
 };
 
-window.copyPassword = async function (idOrPass) {
+window.copyPassword = async function (idOrPass, event) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
   let pass = idOrPass;
   const entry = state.entries.find((e) => e.id === idOrPass);
   if (entry) pass = entry.senha;
@@ -959,7 +1272,7 @@ window.triggerAutoType = async function (id, event) {
 };
 
 window.focusSearch = function () {
-  const searchInput = document.getElementById('search-input');
+  const searchInput = document.getElementById('input-search');
   if (searchInput) {
     searchInput.focus();
     searchInput.select();
@@ -984,6 +1297,7 @@ window.toggleFavorite = async function (id, event) {
   if (res && res.success) {
     state.entries = res.entries;
     renderCards();
+    if (state.selectedEntryId === id) renderDetailDrawer();
     const isFav = state.entries.find((e) => e.id === id)?.favorito;
     triggerToast(isFav ? 'Marcado como favorito' : 'Removido dos favoritos', 2);
   } else {
@@ -1010,28 +1324,45 @@ window.openServiceUrl = async function (idOrUrl, event) {
   triggerToast('Abrindo site no navegador', 2);
 };
 
-// Toast AegisCore
+// Toast AegisCore com Barra de Progresso Animada
 function triggerToast(msg, durationSec) {
   const toast = document.getElementById('clipboard-toast');
   const msgEl = document.getElementById('toast-message');
   const timerEl = document.getElementById('toast-timer');
+  const progressBar = document.getElementById('toast-progress-bar');
+
+  const totalMs = Math.max(1, Number(durationSec) || 3) * 1000;
+  const startTime = Date.now();
 
   msgEl.innerText = msg;
-  timerEl.innerText = `${durationSec}s`;
+  timerEl.innerText = `${Math.ceil(totalMs / 1000)}s`;
+  if (progressBar) {
+    progressBar.style.transition = 'none';
+    progressBar.style.width = '100%';
+    void progressBar.offsetWidth;
+    progressBar.style.transition = 'width 0.12s linear';
+  }
   toast.classList.add('show');
 
   if (state.clipboardTimer) clearInterval(state.clipboardTimer);
 
-  let remaining = durationSec;
   state.clipboardTimer = setInterval(() => {
-    remaining--;
-    timerEl.innerText = `${remaining}s`;
+    const elapsed = Date.now() - startTime;
+    const remainingMs = Math.max(0, totalMs - elapsed);
+    const remainingSec = Math.ceil(remainingMs / 1000);
+    timerEl.innerText = `${remainingSec}s`;
 
-    if (remaining <= 0) {
+    if (progressBar) {
+      const pct = Math.max(0, (remainingMs / totalMs) * 100);
+      progressBar.style.width = `${pct.toFixed(1)}%`;
+    }
+
+    if (remainingMs <= 0) {
       clearInterval(state.clipboardTimer);
+      state.clipboardTimer = null;
       toast.classList.remove('show');
     }
-  }, 1000);
+  }, 100);
 }
 
 // Modal Adicionar / Editar
@@ -1078,7 +1409,11 @@ function closeEntryModal() {
   document.getElementById('modal-entry').classList.remove('active');
 }
 
-window.editEntry = function (id) {
+window.editEntry = function (id, event) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
   const entry = state.entries.find((e) => e.id === id);
   if (entry) openEntryModal(entry);
 };
@@ -1116,6 +1451,7 @@ async function handleSaveEntry(e) {
     state.entries = res.entries;
     closeEntryModal();
     renderCards();
+    if (state.selectedEntryId) renderDetailDrawer();
     updateHealthHud();
     refreshTotpTokens();
     triggerToast('Credencial protegida no AegisCore', 3);
@@ -1125,7 +1461,11 @@ async function handleSaveEntry(e) {
 }
 
 // Modal Exclusão
-window.promptDelete = function (id, serviceName) {
+window.promptDelete = function (id, serviceName, event) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
   state.pendingDeleteId = id;
   const entry = state.entries.find((e) => e.id === id);
   const name = serviceName || (entry ? entry.servico : 'esta credencial');
@@ -1141,10 +1481,12 @@ function closeDeleteModal() {
 
 async function handleConfirmDelete() {
   if (!state.pendingDeleteId) return;
-  const res = await callApi('delete_entry', state.pendingDeleteId);
+  const deletedId = state.pendingDeleteId;
+  const res = await callApi('delete_entry', deletedId);
   if (res && res.success) {
     state.entries = res.entries;
     closeDeleteModal();
+    if (state.selectedEntryId === deletedId) closeDetailDrawer();
     renderCards();
     updateHealthHud();
     triggerToast('Credencial excluída', 3);
@@ -1289,8 +1631,20 @@ function startTotpTicker() {
 
   state.totpInterval = setInterval(() => {
     const remaining = 30 - (Math.floor(Date.now() / 1000) % 30);
+    const offset = TOTP_RING_CIRCUMFERENCE * (1 - remaining / 30);
+    const isExpiring = remaining <= 5;
+
     document.querySelectorAll('.totp-countdown').forEach((el) => {
       el.innerText = `${remaining}s`;
+    });
+
+    document.querySelectorAll('.totp-ring-wrap').forEach((wrap) => {
+      wrap.classList.toggle('expiring', isExpiring);
+      wrap.setAttribute('title', `Renova em ${remaining}s`);
+      const fg = wrap.querySelector('.totp-ring-fg');
+      if (fg) fg.setAttribute('stroke-dashoffset', offset.toFixed(2));
+      const num = wrap.querySelector('.totp-ring-num');
+      if (num) num.innerText = String(remaining);
     });
 
     if (remaining === 30 || remaining === 29) {
@@ -1315,11 +1669,13 @@ async function refreshTotpTokens() {
     if (tokens) {
       state.totpTokens = tokens;
       for (const [id, data] of Object.entries(tokens)) {
+        const formatted = data.code
+          ? (data.code.length === 6 ? `${data.code.slice(0, 3)} ${data.code.slice(3)}` : data.code)
+          : '--- ---';
         const el = document.getElementById(`totp-val-${id}`);
-        if (el && data.code) {
-          const formatted = data.code.length === 6 ? `${data.code.slice(0, 3)} ${data.code.slice(3)}` : data.code;
-          el.innerText = formatted;
-        }
+        if (el) el.innerText = formatted;
+        const drawerEl = document.getElementById(`drawer-totp-val-${id}`);
+        if (drawerEl) drawerEl.innerText = formatted;
       }
     }
   } catch (e) {
@@ -1711,7 +2067,17 @@ function stopInactivityTimer() {
   }
 }
 
-function openSettingsModal() {
+function switchSettingsTab(tabName) {
+  const target = tabName || 'security';
+  document.querySelectorAll('.settings-tab').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-settings-tab') === target);
+  });
+  document.querySelectorAll('.settings-tab-panel').forEach((panel) => {
+    panel.classList.toggle('active', panel.id === `settings-panel-${target}`);
+  });
+}
+
+function openSettingsModal(initialTab = 'security') {
   const modal = document.getElementById('modal-settings');
   const selAutoLock = document.getElementById('setting-auto-lock');
   const selClipboard = document.getElementById('setting-clipboard-clear');
@@ -1720,6 +2086,10 @@ function openSettingsModal() {
   const selAutoTypeDelay = document.getElementById('setting-autotype-delay');
   const chkBrowser = document.getElementById('setting-browser-integration');
   const inputPort = document.getElementById('setting-companion-port');
+  const chkFavicons = document.getElementById('setting-fetch-favicons');
+  const selViewMode = document.getElementById('setting-view-mode');
+  const chkAutoUpdates = document.getElementById('setting-auto-check-updates');
+  const updateStatusEl = document.getElementById('update-check-status');
 
   if (selAutoLock) {
     selAutoLock.value = String(state.settings?.auto_lock_minutes ?? 5);
@@ -1742,7 +2112,20 @@ function openSettingsModal() {
   if (inputPort) {
     inputPort.value = String(state.settings?.companion_port ?? 18291);
   }
+  if (chkFavicons) {
+    chkFavicons.checked = Boolean(state.settings?.fetch_favicons);
+  }
+  if (selViewMode) {
+    selViewMode.value = state.settings?.view_mode === 'list' ? 'list' : 'grid';
+  }
+  if (chkAutoUpdates) {
+    chkAutoUpdates.checked = state.settings?.auto_check_updates !== false;
+  }
+  if (updateStatusEl) {
+    updateStatusEl.innerText = '';
+  }
 
+  switchSettingsTab(typeof initialTab === 'string' ? initialTab : 'security');
   loadCompanionStatus();
   if (modal) modal.classList.add('active');
 }
@@ -1760,6 +2143,10 @@ async function handleSaveSettings() {
   const selAutoTypeDelay = document.getElementById('setting-autotype-delay');
   const chkBrowser = document.getElementById('setting-browser-integration');
   const inputPort = document.getElementById('setting-companion-port');
+  const chkFavicons = document.getElementById('setting-fetch-favicons');
+  const selViewMode = document.getElementById('setting-view-mode');
+  const chkAutoUpdates = document.getElementById('setting-auto-check-updates');
+  const updateStatusEl = document.getElementById('update-check-status');
 
   const newSettings = {
     auto_lock_minutes: parseInt(selAutoLock.value, 10),
@@ -1769,12 +2156,17 @@ async function handleSaveSettings() {
     autotype_delay_ms: selAutoTypeDelay ? parseInt(selAutoTypeDelay.value, 10) : 500,
     browser_integration_enabled: chkBrowser ? chkBrowser.checked : true,
     companion_port: inputPort ? parseInt(inputPort.value, 10) : 18291,
+    fetch_favicons: chkFavicons ? chkFavicons.checked : false,
+    view_mode: selViewMode ? selViewMode.value : state.viewMode,
+    auto_check_updates: chkAutoUpdates ? chkAutoUpdates.checked : true,
   };
 
   try {
     const res = await callApi('update_settings', newSettings);
     if (res && res.success) {
       state.settings = { ...state.settings, ...res.settings };
+      setViewMode(state.settings.view_mode || 'grid', false);
+      if (state.selectedEntryId) renderDetailDrawer();
       closeSettingsModal();
       resetInactivityTimer();
       triggerToast('Preferências salvas com sucesso', 3);
@@ -1898,3 +2290,626 @@ async function loadCompanionStatus() {
   }
 }
 
+
+/* ==========================================================================
+   AegisCore v2.1.0 — Gaveta Lateral de Inspeção (Vault Inspector Drawer)
+   ========================================================================== */
+
+function openDetailDrawer(entryId) {
+  const entry = state.entries.find((e) => e.id === entryId);
+  if (!entry) return;
+  state.selectedEntryId = entryId;
+  state.drawerPassVisible = false;
+  callApi('set_active_entry', entryId).catch(() => {});
+
+  document.querySelectorAll('.credential-card, .credential-row').forEach((el) => {
+    el.classList.toggle('selected', el.dataset.id === entryId);
+  });
+
+  renderDetailDrawer();
+  const backdrop = document.getElementById('detail-drawer-backdrop');
+  if (backdrop) backdrop.classList.add('active');
+}
+
+function closeDetailDrawer() {
+  state.selectedEntryId = null;
+  state.drawerPassVisible = false;
+  const backdrop = document.getElementById('detail-drawer-backdrop');
+  if (backdrop) backdrop.classList.remove('active');
+  document.querySelectorAll('.credential-card, .credential-row').forEach((el) => {
+    el.classList.remove('selected');
+  });
+}
+
+window.toggleDrawerPassword = function () {
+  state.drawerPassVisible = !state.drawerPassVisible;
+  renderDetailDrawer();
+};
+
+function renderDetailDrawer() {
+  const entry = state.entries.find((e) => e.id === state.selectedEntryId);
+  if (!entry) {
+    closeDetailDrawer();
+    return;
+  }
+
+  const badgeEl = document.getElementById('drawer-service-badge');
+  const titleEl = document.getElementById('drawer-service-name');
+  const metaEl = document.getElementById('drawer-service-meta');
+  const favBtn = document.getElementById('drawer-btn-fav');
+  const bodyEl = document.getElementById('drawer-body-content');
+
+  const initials = (entry.servico || 'AC')
+    .split(' ')
+    .map((s) => s[0])
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const logoUrl = getServiceLogoUrl(entry.servico);
+  const monogramBg = getServiceMonogramStyle(entry.servico);
+  const siteUrl = getServiceUrl(entry);
+  const strength = estimatePasswordStrength(entry.senha, entry.id);
+  const remainingNow = 30 - (Math.floor(Date.now() / 1000) % 30);
+  const totpRaw = state.totpTokens[entry.id]?.code || '';
+  const totpFormatted = totpRaw
+    ? (totpRaw.length === 6 ? `${totpRaw.slice(0, 3)} ${totpRaw.slice(3)}` : totpRaw)
+    : '--- ---';
+
+  if (badgeEl) {
+    badgeEl.style.background = monogramBg;
+    badgeEl.innerHTML = `
+      ${logoUrl ? `<img class="service-logo" src="${logoUrl}" alt="${escapeAttr(entry.servico)}" onerror="this.remove()" />` : ''}
+      <span class="service-initials">${initials}</span>
+    `;
+  }
+  if (titleEl) titleEl.innerText = entry.servico || 'Sem título';
+  if (metaEl) metaEl.innerText = entry.atualizado_em ? `Atualizado em ${entry.atualizado_em}` : (entry.criado_em || 'Protegido localmente');
+
+  if (favBtn) {
+    const isFav = Boolean(entry.favorito);
+    favBtn.classList.toggle('active', isFav);
+    favBtn.title = isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos';
+    favBtn.innerHTML = `
+      <svg width="15" height="15" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+      </svg>
+    `;
+  }
+
+  if (!bodyEl) return;
+
+  bodyEl.innerHTML = `
+    <div class="drawer-field-card">
+      <div class="drawer-field-top">
+        <span class="drawer-field-label">Usuário / E-mail</span>
+      </div>
+      <div class="drawer-field-value-row">
+        <div class="drawer-field-value">${escapeHtml(entry.usuario || 'Não informado')}</div>
+        <div class="drawer-field-actions">
+          <button type="button" class="btn-secondary" style="padding: 5px 10px; font-size: 11px;" onclick="copyUser('${entry.id}', event)">Copiar</button>
+        </div>
+      </div>
+    </div>
+
+    <div class="drawer-field-card">
+      <div class="drawer-field-top">
+        <span class="drawer-field-label">Senha</span>
+        <span class="strength-pill ${strength.cls}">
+          <span class="strength-dot"></span>${strength.label} • ${strength.bits} bits
+        </span>
+      </div>
+      <div class="drawer-field-value-row">
+        <div class="drawer-field-value mono" style="${state.drawerPassVisible ? 'color: #ffffff;' : ''}">
+          ${state.drawerPassVisible ? escapeHtml(entry.senha || '') : '••••••••••••••••'}
+        </div>
+        <div class="drawer-field-actions">
+          <button type="button" class="btn-icon-btn" title="${state.drawerPassVisible ? 'Ocultar senha' : 'Revelar senha'}" onclick="toggleDrawerPassword()">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+          </button>
+          <button type="button" class="btn-primary" style="padding: 5px 10px; font-size: 11px;" onclick="copyPassword('${entry.id}', event)">Copiar</button>
+        </div>
+      </div>
+      <div class="entropy-track" style="margin-top: 10px;">
+        <div class="entropy-fill" style="width: ${strength.percent}%; background: ${strength.color};"></div>
+      </div>
+    </div>
+
+    ${
+      entry.totp_secret
+        ? `<div class="drawer-field-card drawer-totp-card">
+            <div class="drawer-field-top">
+              <span class="drawer-field-label" style="color: var(--gold-primary);">Autenticador 2FA / TOTP</span>
+              ${buildTotpRingHtml(remainingNow)}
+            </div>
+            <div class="drawer-field-value-row">
+              <div class="drawer-totp-code" id="drawer-totp-val-${entry.id}">${totpFormatted}</div>
+              <button type="button" class="btn-totp-copy" onclick="copyTotp('${entry.id}', event)">Copiar 2FA</button>
+            </div>
+          </div>`
+        : ''
+    }
+
+    ${
+      siteUrl
+        ? `<div class="drawer-field-card">
+            <div class="drawer-field-top">
+              <span class="drawer-field-label">Website / URL</span>
+            </div>
+            <div class="drawer-field-value-row">
+              <a class="drawer-url-link" onclick="openServiceUrl('${entry.id}', event)">${escapeHtml(entry.url || siteUrl)}</a>
+              <button type="button" class="btn-secondary" style="padding: 5px 10px; font-size: 11px;" onclick="openServiceUrl('${entry.id}', event)">Abrir</button>
+            </div>
+          </div>`
+        : ''
+    }
+
+    ${
+      entry.notas
+        ? `<div class="drawer-field-card">
+            <div class="drawer-field-top">
+              <span class="drawer-field-label">Notas & Observações</span>
+            </div>
+            <div class="drawer-notes-content">${escapeHtml(entry.notas)}</div>
+          </div>`
+        : ''
+    }
+
+    <div class="drawer-meta-grid">
+      <div class="drawer-meta-box">
+        <div class="drawer-meta-label">Criado em</div>
+        <div class="drawer-meta-val">${escapeHtml(entry.criado_em || '—')}</div>
+      </div>
+      <div class="drawer-meta-box">
+        <div class="drawer-meta-label">Última atualização</div>
+        <div class="drawer-meta-val">${escapeHtml(entry.atualizado_em || entry.criado_em || '—')}</div>
+      </div>
+    </div>
+  `;
+}
+
+/* ==========================================================================
+   AegisCore v2.1.0 — Paleta de Comandos (Command Palette Ctrl+K)
+   ========================================================================== */
+
+function getQuickCommands() {
+  return [
+    {
+      type: 'command',
+      id: 'cmd-new',
+      title: 'Nova credencial',
+      subtitle: 'Adicionar um novo login ou token 2FA ao cofre',
+      tag: 'Ação',
+      icon: '+',
+      run: () => openEntryModal(),
+    },
+    {
+      type: 'command',
+      id: 'cmd-gen',
+      title: 'Gerador de senhas e frases-senha',
+      subtitle: 'Criar senha aleatória ou frase Diceware de alta entropia',
+      tag: 'Ferramenta',
+      icon: '⚡',
+      run: () => openGenModal(),
+    },
+    {
+      type: 'command',
+      id: 'cmd-toggle-view',
+      title: state.viewMode === 'list' ? 'Mudar para visualização em Grade' : 'Mudar para Lista Compacta',
+      subtitle: 'Alternar densidade de exibição das credenciais',
+      tag: 'Visual',
+      icon: '⊞',
+      run: () => setViewMode(state.viewMode === 'list' ? 'grid' : 'list', true),
+    },
+    {
+      type: 'command',
+      id: 'cmd-health',
+      title: 'Abrir Saúde do Cofre',
+      subtitle: 'Auditoria de entropia, senhas reutilizadas e cobertura 2FA',
+      tag: 'Auditoria',
+      icon: '🛡',
+      run: () => switchView('health'),
+    },
+    {
+      type: 'command',
+      id: 'cmd-io',
+      title: 'Importar / Exportar CSV',
+      subtitle: 'Migrar senhas do Chrome, Edge, Bitwarden ou fazer backup',
+      tag: 'Dados',
+      icon: '⇅',
+      run: () => openIoModal(),
+    },
+    {
+      type: 'command',
+      id: 'cmd-settings',
+      title: 'Central de Configurações',
+      subtitle: 'Auto-bloqueio, Auto-Type, Navegador e Privacidade Offline',
+      tag: 'Sistema',
+      icon: '⚙',
+      run: () => openSettingsModal('security'),
+    },
+    {
+      type: 'command',
+      id: 'cmd-updates',
+      title: 'Verificar atualizações do AegisCore',
+      subtitle: 'Consultar GitHub Releases e instalar nova versão com 1 clique',
+      tag: 'Update',
+      icon: '↻',
+      run: () => checkForUpdatesManual(true),
+    },
+    {
+      type: 'command',
+      id: 'cmd-lock',
+      title: 'Bloquear cofre agora',
+      subtitle: 'Higienizar memória RAM e trancar a sessão imediatamente',
+      tag: 'Segurança',
+      icon: '🔒',
+      run: () => handleLock(false),
+    },
+  ];
+}
+
+function openCommandPalette() {
+  const backdrop = document.getElementById('command-palette-backdrop');
+  const input = document.getElementById('palette-input');
+  if (!backdrop || !input) return;
+
+  state.paletteOpen = true;
+  state.paletteIndex = 0;
+  input.value = '';
+  renderCommandPalette('');
+  backdrop.classList.add('active');
+  setTimeout(() => input.focus(), 20);
+}
+
+function closeCommandPalette() {
+  state.paletteOpen = false;
+  const backdrop = document.getElementById('command-palette-backdrop');
+  if (backdrop) backdrop.classList.remove('active');
+}
+
+function renderCommandPalette(rawQuery) {
+  const resultsEl = document.getElementById('palette-results');
+  if (!resultsEl) return;
+
+  const q = String(rawQuery || '').trim().toLowerCase();
+  const matchedEntries = state.entries
+    .filter((item) => {
+      if (!q) return true;
+      return (
+        item.servico.toLowerCase().includes(q) ||
+        (item.usuario && item.usuario.toLowerCase().includes(q)) ||
+        (item.url && item.url.toLowerCase().includes(q)) ||
+        (item.notas && item.notas.toLowerCase().includes(q))
+      );
+    })
+    .slice(0, 8)
+    .map((entry) => ({
+      type: 'entry',
+      id: entry.id,
+      entry,
+      title: entry.servico,
+      subtitle: entry.usuario || entry.url || 'Credencial protegida',
+      tag: entry.totp_secret ? '2FA' : 'Login',
+      icon: (entry.servico || 'AC').slice(0, 2).toUpperCase(),
+    }));
+
+  const matchedCommands = getQuickCommands().filter((cmd) => {
+    if (!q) return true;
+    return cmd.title.toLowerCase().includes(q) || cmd.subtitle.toLowerCase().includes(q) || cmd.tag.toLowerCase().includes(q);
+  });
+
+  state.paletteItems = [...matchedEntries, ...matchedCommands];
+  if (state.paletteIndex >= state.paletteItems.length) {
+    state.paletteIndex = 0;
+  }
+
+  if (state.paletteItems.length === 0) {
+    resultsEl.innerHTML = '<div class="palette-empty">Nenhuma credencial ou comando encontrado para esta busca.</div>';
+    return;
+  }
+
+  let html = '';
+  let idx = 0;
+
+  if (matchedEntries.length > 0) {
+    html += '<div class="palette-group-title">Credenciais</div>';
+    matchedEntries.forEach((item) => {
+      const activeCls = idx === state.paletteIndex ? 'active' : '';
+      html += `
+        <div class="palette-item ${activeCls}" data-palette-idx="${idx}">
+          <div class="palette-item-left">
+            <div class="palette-item-icon">${escapeHtml(item.icon)}</div>
+            <div class="palette-item-text">
+              <div class="palette-item-title">${escapeHtml(item.title)}</div>
+              <div class="palette-item-sub">${escapeHtml(item.subtitle)}</div>
+            </div>
+          </div>
+          <span class="palette-item-tag">${escapeHtml(item.tag)}</span>
+        </div>
+      `;
+      idx++;
+    });
+  }
+
+  if (matchedCommands.length > 0) {
+    html += '<div class="palette-group-title">Comandos Rápidos</div>';
+    matchedCommands.forEach((item) => {
+      const activeCls = idx === state.paletteIndex ? 'active' : '';
+      html += `
+        <div class="palette-item ${activeCls}" data-palette-idx="${idx}">
+          <div class="palette-item-left">
+            <div class="palette-item-icon">${escapeHtml(item.icon)}</div>
+            <div class="palette-item-text">
+              <div class="palette-item-title">${escapeHtml(item.title)}</div>
+              <div class="palette-item-sub">${escapeHtml(item.subtitle)}</div>
+            </div>
+          </div>
+          <span class="palette-item-tag">${escapeHtml(item.tag)}</span>
+        </div>
+      `;
+      idx++;
+    });
+  }
+
+  resultsEl.innerHTML = html;
+
+  resultsEl.querySelectorAll('.palette-item').forEach((el) => {
+    el.addEventListener('mouseenter', () => {
+      const i = parseInt(el.getAttribute('data-palette-idx'), 10);
+      if (!isNaN(i)) {
+        state.paletteIndex = i;
+        updatePaletteHighlight();
+      }
+    });
+    el.addEventListener('click', (e) => {
+      const i = parseInt(el.getAttribute('data-palette-idx'), 10);
+      executePaletteItem(i, e);
+    });
+  });
+}
+
+function updatePaletteHighlight() {
+  const resultsEl = document.getElementById('palette-results');
+  if (!resultsEl) return;
+  resultsEl.querySelectorAll('.palette-item').forEach((el) => {
+    const i = parseInt(el.getAttribute('data-palette-idx'), 10);
+    const isActive = i === state.paletteIndex;
+    el.classList.toggle('active', isActive);
+    if (isActive) {
+      el.scrollIntoView({ block: 'nearest' });
+    }
+  });
+}
+
+function executePaletteItem(index, event = null) {
+  const item = state.paletteItems[index];
+  if (!item) return;
+
+  closeCommandPalette();
+
+  if (item.type === 'command') {
+    item.run();
+    return;
+  }
+
+  if (event && event.altKey) {
+    triggerAutoType(item.id);
+    return;
+  }
+  if (event && event.shiftKey) {
+    copyPassword(item.id);
+    return;
+  }
+
+  switchView('credentials');
+  openDetailDrawer(item.id);
+}
+
+function handlePaletteKeydown(e) {
+  if (!state.paletteOpen) return;
+
+  if (e.key === 'ArrowDown') {
+    e.preventDefault();
+    if (state.paletteItems.length > 0) {
+      state.paletteIndex = (state.paletteIndex + 1) % state.paletteItems.length;
+      updatePaletteHighlight();
+    }
+  } else if (e.key === 'ArrowUp') {
+    e.preventDefault();
+    if (state.paletteItems.length > 0) {
+      state.paletteIndex = (state.paletteIndex - 1 + state.paletteItems.length) % state.paletteItems.length;
+      updatePaletteHighlight();
+    }
+  } else if (e.key === 'Enter') {
+    e.preventDefault();
+    executePaletteItem(state.paletteIndex, e);
+  } else if (e.key === 'Escape') {
+    e.preventDefault();
+    closeCommandPalette();
+  }
+}
+
+/* ==========================================================================
+   AegisCore v2.1.0 — Auto-Updater UI (Banner, Modal & Download 1-Clique)
+   ========================================================================== */
+
+async function loadAppVersionLabel() {
+  try {
+    const res = await callApi('get_app_version');
+    if (res && res.version) {
+      const sideVer = document.getElementById('sidebar-app-version');
+      if (sideVer) sideVer.innerText = `Vault Engine • v${res.version}`;
+      const tagVer = document.getElementById('settings-version-tag');
+      if (tagVer) tagVer.innerText = `v${res.version}`;
+    }
+  } catch (err) {
+    // Silencioso
+  }
+}
+
+async function checkForUpdatesSilent() {
+  try {
+    const res = await callApi('check_for_updates');
+    if (res && res.success && res.update_available) {
+      state.updateInfo = res;
+      showUpdateBanner(res);
+    }
+  } catch (err) {
+    // Offline ou indisponível: ignora silenciosamente
+  }
+}
+
+async function checkForUpdatesManual(fromPalette = false) {
+  const statusEl = document.getElementById('update-check-status');
+  const btn = document.getElementById('btn-check-updates-now');
+
+  if (statusEl) {
+    statusEl.innerText = 'Consultando GitHub Releases...';
+    statusEl.style.color = 'var(--gold-sand)';
+  }
+  if (btn) btn.disabled = true;
+
+  try {
+    const res = await callApi('check_for_updates');
+    if (res && res.success) {
+      state.updateInfo = res;
+      if (res.update_available) {
+        showUpdateBanner(res);
+        if (statusEl) {
+          statusEl.innerText = `Nova versão v${res.latest_version} disponível!`;
+          statusEl.style.color = 'var(--accent-green)';
+        }
+        closeSettingsModal();
+        openUpdateModal();
+      } else {
+        const msg = `Você já está na versão mais recente (v${res.current_version}).`;
+        if (statusEl) {
+          statusEl.innerText = msg;
+          statusEl.style.color = 'var(--accent-green)';
+        }
+        if (fromPalette) triggerToast(msg, 4);
+      }
+    } else {
+      const errMsg = res?.error || 'Não foi possível verificar atualizações.';
+      if (statusEl) {
+        statusEl.innerText = errMsg;
+        statusEl.style.color = 'var(--accent-red)';
+      }
+      if (fromPalette) triggerToast(errMsg, 4);
+    }
+  } catch (err) {
+    if (statusEl) {
+      statusEl.innerText = 'Falha de conexão ao verificar atualizações.';
+      statusEl.style.color = 'var(--accent-red)';
+    }
+  } finally {
+    if (btn) btn.disabled = false;
+  }
+}
+
+function showUpdateBanner(info) {
+  const banner = document.getElementById('update-banner');
+  const textEl = document.getElementById('update-banner-text');
+  if (!banner || !textEl) return;
+
+  const ver = info?.latest_version ? `v${info.latest_version}` : 'nova versão';
+  textEl.innerHTML = `Nova atualização disponível: <strong>${escapeHtml(ver)}</strong> — Clique aqui para atualizar`;
+  banner.style.display = 'flex';
+}
+
+function openUpdateModal() {
+  const info = state.updateInfo;
+  if (!info || !info.update_available) return;
+
+  const modal = document.getElementById('modal-update');
+  const curEl = document.getElementById('update-current-ver');
+  const latEl = document.getElementById('update-latest-ver');
+  const notesEl = document.getElementById('update-modal-notes');
+  const progressWrap = document.getElementById('update-progress-wrap');
+  const errBox = document.getElementById('update-modal-error');
+  const btnInstall = document.getElementById('btn-update-install');
+
+  if (curEl) curEl.innerText = `v${info.current_version || '2.1.0'}`;
+  if (latEl) latEl.innerText = `v${info.latest_version || ''}`;
+  if (notesEl) {
+    notesEl.innerText =
+      info.release_notes ||
+      'Nova versão pronta para instalação segura. Seu cofre e configurações em %APPDATA%\\AegisCore serão preservados.';
+  }
+  if (progressWrap) progressWrap.style.display = 'none';
+  if (errBox) errBox.style.display = 'none';
+  if (btnInstall) {
+    btnInstall.disabled = false;
+    btnInstall.innerText = 'Baixar e Atualizar Agora';
+  }
+
+  if (modal) modal.classList.add('active');
+}
+
+function closeUpdateModal() {
+  if (state.updateDownloading) return;
+  const modal = document.getElementById('modal-update');
+  if (modal) modal.classList.remove('active');
+}
+
+window.onUpdateDownloadProgress = function (pct) {
+  const fill = document.getElementById('update-progress-fill');
+  const pctEl = document.getElementById('update-progress-pct');
+  const textEl = document.getElementById('update-progress-text');
+  const safePct = Math.max(0, Math.min(100, Number(pct) || 0));
+  if (fill) fill.style.width = `${safePct}%`;
+  if (pctEl) pctEl.innerText = `${safePct}%`;
+  if (textEl) {
+    textEl.innerText = safePct >= 100 ? 'Verificando integridade SHA-256 e iniciando instalador...' : 'Baixando instalador oficial...';
+  }
+};
+
+async function handleInstallUpdate() {
+  if (state.updateDownloading) return;
+  state.updateDownloading = true;
+
+  const progressWrap = document.getElementById('update-progress-wrap');
+  const errBox = document.getElementById('update-modal-error');
+  const btnInstall = document.getElementById('btn-update-install');
+  const btnLater = document.getElementById('btn-update-later');
+
+  if (errBox) errBox.style.display = 'none';
+  if (progressWrap) progressWrap.style.display = 'block';
+  window.onUpdateDownloadProgress(5);
+
+  if (btnInstall) {
+    btnInstall.disabled = true;
+    btnInstall.innerText = 'Atualizando...';
+  }
+  if (btnLater) btnLater.disabled = true;
+
+  try {
+    const res = await callApi('install_update');
+    if (res && res.success) {
+      window.onUpdateDownloadProgress(100);
+      triggerToast('Instalador iniciado! O AegisCore será reiniciado na nova versão...', 5);
+    } else {
+      state.updateDownloading = false;
+      if (btnInstall) {
+        btnInstall.disabled = false;
+        btnInstall.innerText = 'Tentar novamente';
+      }
+      if (btnLater) btnLater.disabled = false;
+      if (errBox) {
+        errBox.innerText = res?.error || 'Erro ao baixar ou iniciar a atualização.';
+        errBox.style.display = 'block';
+      }
+    }
+  } catch (err) {
+    state.updateDownloading = false;
+    if (btnInstall) {
+      btnInstall.disabled = false;
+      btnInstall.innerText = 'Tentar novamente';
+    }
+    if (btnLater) btnLater.disabled = false;
+    if (errBox) {
+      errBox.innerText = 'Falha inesperada durante a atualização.';
+      errBox.style.display = 'block';
+    }
+  }
+}

@@ -107,7 +107,7 @@ def test_companion_server_status_endpoint(companion_server):
     assert status == 200
     assert body["online"] is True
     assert body["unlocked"] is True
-    assert body["version"] == "2.0.0"
+    assert body["version"] == "2.1.0"
 
     # Bloqueado
     provider.unlocked = False
