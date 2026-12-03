@@ -18,7 +18,7 @@
         <img src="logo.png" class="aegis-logo-img" alt="AegisCore">
         <div class="aegis-brand-text">
           <div class="aegis-title">AegisCore</div>
-          <div class="aegis-subtitle" id="sidebar-app-version">Vault Engine • v2.1.0</div>
+          <div class="aegis-subtitle" id="sidebar-app-version">Vault Engine • v2.2.0</div>
         </div>
       </div>
 
@@ -51,6 +51,23 @@
             <span>Tokens 2FA / TOTP</span>
           </div>
           <span class="nav-badge" id="nav-count-totp">0</span>
+        </div>
+        <div class="nav-item" data-category="trash">
+          <div class="nav-item-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+            </svg>
+            <span>Lixeira</span>
+          </div>
+          <span class="nav-badge" id="nav-count-trash">0</span>
+        </div>
+      </div>
+
+      <!-- Pastas / Categorias -->
+      <div class="nav-section" id="sidebar-folders-section">
+        <div class="nav-section-title">Pastas</div>
+        <div class="sidebar-folders-list" id="sidebar-folders-list">
+          <!-- Renderizado dinamicamente via JS -->
         </div>
       </div>
 
@@ -269,7 +286,27 @@
               <span>Sem 2FA</span>
             </div>
           </div>
-          <div class="results-counter" id="results-counter">0 credenciais</div>
+          <div class="filter-bar-right">
+            <select id="select-sort-by" class="sort-select" title="Ordenação das credenciais">
+              <option value="manual">Ordem manual</option>
+              <option value="name_asc">Nome (A → Z)</option>
+              <option value="name_desc">Nome (Z → A)</option>
+              <option value="recent">Mais recentes</option>
+              <option value="favorites">Favoritos primeiro</option>
+            </select>
+            <div class="results-counter" id="results-counter">0 credenciais</div>
+          </div>
+        </div>
+
+        <!-- Banner Contextual da Lixeira -->
+        <div class="trash-banner" id="trash-banner" style="display: none;">
+          <div class="trash-banner-left">
+            <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+            </svg>
+            <span>Itens na Lixeira ficam ocultos da extensão e da auditoria. Você pode restaurar ou apagar definitivamente.</span>
+          </div>
+          <button type="button" class="btn-secondary trash-empty-btn" id="btn-empty-trash">Esvaziar Lixeira</button>
         </div>
 
         <!-- Viewport de Cards -->
@@ -383,7 +420,7 @@
 
   <!-- Modal: Nova / Editar Credencial -->
   <div class="modal-backdrop" id="modal-entry">
-    <div class="modal-content">
+    <div class="modal-content entry-modal-content">
       <div class="modal-header-row">
         <div class="modal-heading" id="modal-entry-title">Nova credencial</div>
         <button class="btn-icon-btn" id="btn-close-entry-modal">
@@ -397,6 +434,27 @@
         <div class="form-field">
           <label class="field-label">Serviço ou plataforma</label>
           <input type="text" id="entry-service" class="input-styled" placeholder="ex: Google, GitHub, Microsoft Azure, AWS..." required>
+        </div>
+
+        <div class="form-grid-2">
+          <div class="form-field">
+            <label class="field-label">Pasta / Categoria</label>
+            <input type="text" id="entry-category" list="categories-datalist" class="input-styled" placeholder="ex: Geral, Trabalho, Finanças..." value="Geral">
+            <datalist id="categories-datalist">
+              <option value="Geral"></option>
+              <option value="Trabalho"></option>
+              <option value="Finanças"></option>
+              <option value="Redes Sociais"></option>
+              <option value="Servidores / Dev"></option>
+              <option value="Jogos"></option>
+              <option value="Pessoal"></option>
+            </datalist>
+          </div>
+
+          <div class="form-field">
+            <label class="field-label">Tags (separadas por vírgula)</label>
+            <input type="text" id="entry-tags" class="input-styled" placeholder="ex: aws, produção, crítico">
+          </div>
         </div>
 
         <div class="form-field">
@@ -446,7 +504,17 @@
 
         <div class="form-field">
           <label class="field-label">Notas ou observações adicionais</label>
-          <input type="text" id="entry-notes" class="input-styled" placeholder="ex: Chave de segurança, PIN, servidor...">
+          <textarea id="entry-notes" class="input-styled textarea-styled" rows="3" placeholder="Anotações livres, servidores, instruções ou códigos de recuperação..."></textarea>
+        </div>
+
+        <div class="form-field">
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <label class="field-label" style="margin-bottom: 0;">Campos Customizados (PIN, Códigos 2FA, Chaves)</label>
+            <button type="button" class="btn-ghost" id="btn-add-custom-field" style="padding: 3px 8px; font-size: 11px; color: var(--gold-primary);">
+              + Adicionar campo
+            </button>
+          </div>
+          <div id="entry-custom-fields-list" class="custom-fields-editor"></div>
         </div>
 
         <div class="modal-actions-row">
@@ -557,18 +625,18 @@
     </div>
   </div>
 
-  <!-- Modal: Exclusão -->
+  <!-- Modal: Exclusão / Lixeira -->
   <div class="modal-backdrop" id="modal-delete">
-    <div class="modal-content" style="width: 380px;">
+    <div class="modal-content" style="width: 400px;">
       <div class="modal-header-row">
-        <div class="modal-heading">Excluir credencial</div>
+        <div class="modal-heading" id="delete-modal-heading">Mover para a Lixeira</div>
       </div>
-      <p style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 20px;">
-        Tem certeza que deseja apagar a credencial de <strong id="delete-service-name" style="color: var(--text-primary);"></strong> do AegisCore?
+      <p id="delete-modal-desc" style="font-size: 13px; color: var(--text-secondary); line-height: 1.5; margin-bottom: 20px;">
+        Deseja mover a credencial de <strong id="delete-service-name" style="color: var(--text-primary);"></strong> para a Lixeira? Você poderá restaurá-la quando quiser.
       </p>
       <div class="modal-actions-row">
         <button type="button" class="btn-ghost" id="btn-cancel-delete">Cancelar</button>
-        <button type="button" class="btn-secondary" style="background: var(--accent-red-dim); color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);" id="btn-confirm-delete">Excluir</button>
+        <button type="button" class="btn-secondary" style="background: var(--accent-red-dim); color: var(--accent-red); border-color: rgba(239, 68, 68, 0.3);" id="btn-confirm-delete">Mover para Lixeira</button>
       </div>
     </div>
   </div>
@@ -829,7 +897,7 @@
           <div class="form-field">
             <label class="field-label settings-label-row">
               <span>Atualizações do AegisCore</span>
-              <span class="badge-tag" id="settings-version-tag">v2.1.0</span>
+              <span class="badge-tag" id="settings-version-tag">v2.2.0</span>
             </label>
             <label class="checkbox-label" style="margin-top: 6px;">
               <input type="checkbox" id="setting-auto-check-updates" checked>

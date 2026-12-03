@@ -179,6 +179,32 @@ class VaultApi:
         url = str(entry_data.get("url") or "").strip()
         notas = str(entry_data.get("notas") or "").strip()
         totp_secret = str(entry_data.get("totp_secret") or "").strip()
+        categoria = str(entry_data.get("categoria") or "Geral").strip() or "Geral"
+
+        raw_tags = entry_data.get("tags")
+        if isinstance(raw_tags, list):
+            tags = [str(t).strip() for t in raw_tags if str(t).strip()]
+        elif isinstance(raw_tags, str):
+            tags = [t.strip() for t in raw_tags.split(",") if t.strip()]
+        else:
+            tags = []
+        # Deduplica preservando ordem
+        tags = list(dict.fromkeys(tags))
+
+        raw_fields = entry_data.get("custom_fields")
+        custom_fields = []
+        if isinstance(raw_fields, list):
+            for cf in raw_fields:
+                if not isinstance(cf, dict):
+                    continue
+                lbl = str(cf.get("label") or "").strip()
+                val = str(cf.get("value") or "")
+                if lbl or val:
+                    custom_fields.append({
+                        "label": lbl or "Campo",
+                        "value": val,
+                        "sensitive": bool(cf.get("sensitive", False)),
+                    })
 
         if not servico or not senha:
             return {"success": False, "error": "Serviço e Senha são obrigatórios."}
@@ -190,12 +216,20 @@ class VaultApi:
             encontrado = False
             for item in self._cofre:
                 if item["id"] == entry_id:
+                    senha_anterior = str(item.get("senha") or "")
+                    if senha_anterior and senha_anterior != senha:
+                        hist = list(item.get("password_history") or [])
+                        hist.insert(0, {"senha": senha_anterior, "alterada_em": agora})
+                        item["password_history"] = hist[:10]
                     item["servico"] = servico
                     item["usuario"] = usuario
                     item["senha"] = senha
                     item["url"] = url
                     item["notas"] = notas
                     item["totp_secret"] = totp_secret
+                    item["categoria"] = categoria
+                    item["tags"] = tags
+                    item["custom_fields"] = custom_fields
                     if "favorito" in entry_data:
                         item["favorito"] = bool(entry_data["favorito"])
                     item["atualizado_em"] = agora
@@ -214,6 +248,11 @@ class VaultApi:
                 "notas": notas,
                 "totp_secret": totp_secret,
                 "favorito": bool(entry_data.get("favorito", False)),
+                "categoria": categoria,
+                "tags": tags,
+                "custom_fields": custom_fields,
+                "password_history": [],
+                "deleted_at": "",
                 "criado_em": agora,
                 "atualizado_em": agora,
             }
@@ -287,8 +326,69 @@ class VaultApi:
         except Exception as e:
             return {"success": False, "error": f"Falha ao persistir nova ordem: {str(e)}"}
 
+    def trash_entry(self, entry_id: str) -> dict:
+        """Move uma credencial para a Lixeira (soft-delete) e persiste atomicamente."""
+        if not self._chave:
+            return {"success": False, "error": "Cofre bloqueado."}
+
+        agora = datetime.now().strftime("%d/%m/%Y %H:%M")
+        encontrado = False
+        for item in self._cofre:
+            if item["id"] == entry_id:
+                item["deleted_at"] = agora
+                encontrado = True
+                break
+
+        if not encontrado:
+            return {"success": False, "error": "Credencial não encontrada."}
+
+        if self._last_selected_entry_id == entry_id:
+            self._last_selected_entry_id = None
+
+        try:
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            return {"success": True, "entries": self._cofre}
+        except Exception as e:
+            return {"success": False, "error": f"Falha ao mover para a lixeira: {str(e)}"}
+
+    def restore_entry(self, entry_id: str) -> dict:
+        """Restaura uma credencial da Lixeira e persiste atomicamente."""
+        if not self._chave:
+            return {"success": False, "error": "Cofre bloqueado."}
+
+        encontrado = False
+        for item in self._cofre:
+            if item["id"] == entry_id:
+                item["deleted_at"] = ""
+                encontrado = True
+                break
+
+        if not encontrado:
+            return {"success": False, "error": "Credencial não encontrada na lixeira."}
+
+        try:
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            return {"success": True, "entries": self._cofre}
+        except Exception as e:
+            return {"success": False, "error": f"Falha ao restaurar credencial: {str(e)}"}
+
+    def empty_trash(self) -> dict:
+        """Remove permanentemente todas as credenciais na Lixeira."""
+        if not self._chave:
+            return {"success": False, "error": "Cofre bloqueado."}
+
+        antes = len(self._cofre)
+        self._cofre = [item for item in self._cofre if not item.get("deleted_at")]
+        removidos = antes - len(self._cofre)
+
+        try:
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            return {"success": True, "removed": removidos, "entries": self._cofre}
+        except Exception as e:
+            return {"success": False, "error": f"Falha ao esvaziar lixeira: {str(e)}"}
+
     def delete_entry(self, entry_id: str) -> dict:
-        """Remove uma credencial por ID e persiste atomicamente."""
+        """Remove permanentemente uma credencial por ID e persiste atomicamente."""
         if not self._chave:
             return {"success": False, "error": "Cofre bloqueado."}
 
@@ -410,12 +510,15 @@ class VaultApi:
         return len(self._chave) > 0
 
     def get_entries(self) -> list[dict]:
-        """Retorna lista de entradas em memória."""
-        return list(self._cofre)
+        """Retorna lista de entradas ativas em memória (ignora itens na Lixeira)."""
+        return [item for item in self._cofre if not item.get("deleted_at")]
 
     def get_entry_by_id(self, entry_id: str) -> dict | None:
-        """Busca credencial pelo ID."""
-        return next((item for item in self._cofre if item.get("id") == entry_id), None)
+        """Busca credencial ativa pelo ID (ignora itens na Lixeira)."""
+        return next(
+            (item for item in self._cofre if item.get("id") == entry_id and not item.get("deleted_at")),
+            None,
+        )
 
     def set_companion_server(self, server: Any):
         """Define o servidor companion para controle de ciclo de vida e pareamento."""
@@ -520,9 +623,11 @@ class VaultApi:
         return vault_core.gerar_totp(secret)
 
     def get_vault_totp_tokens(self) -> dict:
-        """Retorna os códigos TOTP ativos de todos os registros que possuem chave 2FA configurada."""
+        """Retorna os códigos TOTP ativos de todos os registros ativos que possuem chave 2FA configurada."""
         tokens = {}
         for item in self._cofre:
+            if item.get("deleted_at"):
+                continue
             sec = str(item.get("totp_secret") or "").strip()
             if sec:
                 tokens[item["id"]] = vault_core.gerar_totp(sec)

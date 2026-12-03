@@ -25,14 +25,14 @@ python build_extension.py
 
 echo [4/4] Criando arquivo portatil zip em dist\...
 powershell -Command "Compress-Archive -Path 'dist\AegisCore\*' -DestinationPath 'dist\AegisCore-Portable.zip' -Force"
-powershell -Command "Copy-Item 'dist\AegisCore-Portable.zip' 'dist\AegisCore-v2.1.0-Portable-Windows.zip' -Force"
+powershell -Command "Copy-Item 'dist\AegisCore-Portable.zip' 'dist\AegisCore-v2.2.0-Portable-Windows.zip' -Force"
 
 echo.
 echo ======================================================
 echo  Build concluida com sucesso!
 echo  Executavel: dist\AegisCore\AegisCore.exe
-echo  Pacote Zip: dist\AegisCore-v2.1.0-Portable-Windows.zip
-echo  Extensao:   dist\AegisCore-Companion-Extension-v2.1.0.zip
+echo  Pacote Zip: dist\AegisCore-v2.2.0-Portable-Windows.zip
+echo  Extensao:   dist\AegisCore-Companion-Extension-v2.2.0.zip
 echo ======================================================
 echo.
 pause
