@@ -109,8 +109,29 @@ Elevar a interface e a experiência de uso diário do AegisCore ao padrão de pr
 
 ---
 
+## 📦 Versão 2.2.0 — Organização Inteligente, Lixeira & Histórico (Versão Atual)
+
+### 🎯 Objetivos
+Tornar o AegisCore escalável e à prova de erros no dia a dia com organização por pastas/tags, histórico automático de senhas, lixeira recuperável e campos customizados.
+
+### 🧩 Funcionalidades Entregues
+1. **Pastas / Categorias & Tags Personalizadas**
+   - Organização por pastas com navegação dedicada na sidebar e contadores dinâmicos.
+   - Tags livres pesquisáveis na busca rápida e na Paleta de Comandos (`Ctrl+K`), exibidas como micro-badges nos cards e no Inspector Drawer.
+2. **Histórico Automático de Senhas**
+   - Ao alterar a senha de qualquer credencial, a versão anterior é preservada automaticamente com data/hora (até 10 versões) e acessível no Inspector Drawer com revelar/copiar.
+3. **Lixeira (Trash) com Restauração Segura**
+   - Exclusões movem o item para a Lixeira (soft-delete) com opção de restaurar, excluir permanentemente ou esvaziar a Lixeira.
+   - Itens na Lixeira ficam isolados da extensão do navegador, da auditoria de saúde e da exportação CSV.
+4. **Campos Customizados & Notas Multilinha**
+   - Suporte a pares Chave/Valor ilimitados com opção de mascaramento (*Oculto*) para PINs, códigos de recuperação 2FA e chaves secundárias.
+   - Campo de notas expandido para texto multilinha (`textarea`).
+5. **Ordenação Rápida Persistida**
+   - Seletor na barra superior: *Ordem manual (arrastar)*, *Nome (A → Z)*, *Nome (Z → A)*, *Mais recentes* e *Favoritos primeiro*.
+
+---
+
 ## 🧩 Próximos Releases Planejados
-* **v2.2.0:** Categorias/Pastas, Tags personalizadas, Lixeira (Trash) com restauração, Histórico de Senhas e Campos Customizados.
 * **v2.3.0:** Novos tipos de itens (Notas Seguras, Cartões, Chaves de API/SSH), Troca de Senha Mestra, Backup Criptografado (`.aegis`) e Múltiplos Cofres.
 * **v2.4.0:** Extensão Companion 2.0 (detecção e salvamento automático de senhas no navegador, gerador inline e atalho `Alt+Shift+V`).
 * **v2.5.0:** Auditoria profunda (senhas antigas + verificação opcional k-Anonymity) e Desbloqueio Rápido no Windows.

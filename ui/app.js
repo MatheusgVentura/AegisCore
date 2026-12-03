@@ -3,11 +3,17 @@ let state = {
   entries: [],
   filter: '',
   categoryFilter: 'all',
+  folderFilter: null,
+  sortBy: 'manual',
   viewMode: 'grid',
   selectedEntryId: null,
   drawerPassVisible: false,
+  drawerHistoryOpen: false,
+  drawerRevealedFields: {},
+  drawerRevealedHistory: {},
   clipboardTimer: null,
   pendingDeleteId: null,
+  pendingDeleteMode: 'trash',
   draggedId: null,
   totpTokens: {},
   totpInterval: null,
@@ -21,6 +27,7 @@ let state = {
     view_mode: 'grid',
     fetch_favicons: false,
     auto_check_updates: true,
+    sort_by: 'manual',
   },
   generatorMode: 'password',
   inactivityTimer: null,
@@ -111,6 +118,7 @@ window.switchView = switchView;
 
 async function setCategory(cat) {
   state.categoryFilter = cat;
+  state.folderFilter = null;
   switchView('credentials');
   document.querySelectorAll('.nav-item[data-category]').forEach((i) => {
     if (i.getAttribute('data-category') === cat) {
@@ -119,6 +127,7 @@ async function setCategory(cat) {
       i.classList.remove('active');
     }
   });
+  document.querySelectorAll('.nav-item[data-folder]').forEach((i) => i.classList.remove('active'));
   document.querySelectorAll('.filter-pill').forEach((p) => {
     if (p.getAttribute('data-filter') === cat) {
       p.classList.add('active');
@@ -130,6 +139,18 @@ async function setCategory(cat) {
   if (['weak', 'reused', 'strong', 'sem_totp'].includes(cat) && !state.healthData) {
     await updateHealthHud();
   }
+  renderCards();
+}
+
+function setFolderFilter(folderName) {
+  state.categoryFilter = 'all';
+  state.folderFilter = folderName;
+  switchView('credentials');
+  document.querySelectorAll('.nav-item[data-category]').forEach((i) => i.classList.remove('active'));
+  document.querySelectorAll('.filter-pill').forEach((p) => p.classList.remove('active'));
+  document.querySelectorAll('.nav-item[data-folder]').forEach((i) => {
+    i.classList.toggle('active', i.getAttribute('data-folder') === folderName);
+  });
   renderCards();
 }
 
@@ -277,6 +298,26 @@ function setupEventListeners() {
       setViewMode(mode, true);
     });
   });
+
+  // Ordenação rápida
+  const sortSelect = document.getElementById('select-sort-by');
+  if (sortSelect) {
+    sortSelect.addEventListener('change', (e) => {
+      setSortBy(e.target.value, true);
+    });
+  }
+
+  // Botão Esvaziar Lixeira
+  const btnEmptyTrash = document.getElementById('btn-empty-trash');
+  if (btnEmptyTrash) {
+    btnEmptyTrash.addEventListener('click', () => promptEmptyTrash());
+  }
+
+  // Botão + Adicionar Campo Customizado
+  const btnAddCustomField = document.getElementById('btn-add-custom-field');
+  if (btnAddCustomField) {
+    btnAddCustomField.addEventListener('click', () => addCustomFieldRow('', '', false));
+  }
 
   // Abas da Central de Configurações
   document.querySelectorAll('.settings-tab').forEach((tab) => {
@@ -588,6 +629,7 @@ function showDashboard() {
   const noticeBox = document.getElementById('unlock-auto-notice');
   if (noticeBox) noticeBox.style.display = 'none';
   setViewMode(state.settings?.view_mode || 'grid', false);
+  setSortBy(state.settings?.sort_by || 'manual', false);
   switchView('credentials');
   renderCards();
   updateHealthHud();
@@ -893,23 +935,127 @@ function setViewMode(mode, persist = false) {
   renderCards();
 }
 
+function setSortBy(mode, persist = false) {
+  const valid = ['manual', 'name_asc', 'name_desc', 'recent', 'favorites'];
+  const normalized = valid.includes(mode) ? mode : 'manual';
+  state.sortBy = normalized;
+  state.settings.sort_by = normalized;
+  const sel = document.getElementById('select-sort-by');
+  if (sel) sel.value = normalized;
+  if (persist) {
+    callApi('update_settings', { sort_by: normalized }).catch(() => {});
+  }
+  renderCards();
+}
+
+function parseBrDate(dateStr) {
+  if (!dateStr) return 0;
+  const m = String(dateStr).match(/(\d{2})\/(\d{2})\/(\d{4})(?:\s+(\d{2}):(\d{2}))?/);
+  if (!m) return 0;
+  return new Date(Number(m[3]), Number(m[2]) - 1, Number(m[1]), Number(m[4] || 0), Number(m[5] || 0)).getTime();
+}
+
+function sortEntries(list) {
+  const arr = [...list];
+  if (state.sortBy === 'name_asc') {
+    arr.sort((a, b) => (a.servico || '').localeCompare(b.servico || '', 'pt-BR', { sensitivity: 'base' }));
+  } else if (state.sortBy === 'name_desc') {
+    arr.sort((a, b) => (b.servico || '').localeCompare(a.servico || '', 'pt-BR', { sensitivity: 'base' }));
+  } else if (state.sortBy === 'recent') {
+    arr.sort((a, b) => parseBrDate(b.atualizado_em || b.criado_em) - parseBrDate(a.atualizado_em || a.criado_em));
+  } else if (state.sortBy === 'favorites') {
+    arr.sort((a, b) => Number(Boolean(b.favorito)) - Number(Boolean(a.favorito)));
+  }
+  return arr;
+}
+
+function renderSidebarFolders(activeEntries) {
+  const listEl = document.getElementById('sidebar-folders-list');
+  if (!listEl) return;
+
+  const counts = {};
+  activeEntries.forEach((item) => {
+    const cat = (item.categoria || 'Geral').trim() || 'Geral';
+    counts[cat] = (counts[cat] || 0) + 1;
+  });
+
+  const folders = Object.keys(counts).sort((a, b) => {
+    if (a === 'Geral') return -1;
+    if (b === 'Geral') return 1;
+    return a.localeCompare(b, 'pt-BR', { sensitivity: 'base' });
+  });
+
+  if (folders.length === 0) {
+    listEl.innerHTML = '<div style="font-size: 11px; color: var(--text-muted); padding: 4px 10px;">Nenhuma pasta ainda</div>';
+    return;
+  }
+
+  listEl.innerHTML = folders
+    .map((folder) => {
+      const isActive = state.folderFilter === folder ? 'active' : '';
+      return `
+        <div class="nav-item ${isActive}" data-folder="${escapeAttr(folder)}">
+          <div class="nav-item-left" style="min-width: 0;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink: 0;">
+              <path d="M22 19a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h5l2 3h9a2 2 0 0 1 2 2z"/>
+            </svg>
+            <span style="white-space: nowrap; overflow: hidden; text-overflow: ellipsis;">${escapeHtml(folder)}</span>
+          </div>
+          <span class="nav-badge">${counts[folder]}</span>
+        </div>
+      `;
+    })
+    .join('');
+
+  listEl.querySelectorAll('.nav-item[data-folder]').forEach((el) => {
+    el.addEventListener('click', () => {
+      setFolderFilter(el.getAttribute('data-folder'));
+    });
+  });
+}
+
 // Renderização dos Cards / Lista AegisCore
 function renderCards() {
   const container = document.getElementById('cards-container');
   const emptyState = document.getElementById('empty-state');
   const counterEl = document.getElementById('results-counter');
+  const trashBanner = document.getElementById('trash-banner');
   container.innerHTML = '';
   container.classList.toggle('view-list', state.viewMode === 'list');
 
-  const filtered = state.entries.filter((item) => {
+  const activeEntries = state.entries.filter((item) => !item.deleted_at);
+  const trashEntries = state.entries.filter((item) => Boolean(item.deleted_at));
+  const isTrashView = state.categoryFilter === 'trash';
+
+  if (trashBanner) {
+    trashBanner.style.display = isTrashView ? 'flex' : 'none';
+  }
+
+  const baseList = isTrashView ? trashEntries : activeEntries;
+
+  const filteredRaw = baseList.filter((item) => {
     if (state.filter) {
       const q = state.filter;
+      const tagsStr = Array.isArray(item.tags) ? item.tags.join(' ').toLowerCase() : '';
+      const fieldsStr = Array.isArray(item.custom_fields)
+        ? item.custom_fields.map((cf) => `${cf.label || ''} ${cf.sensitive ? '' : cf.value || ''}`).join(' ').toLowerCase()
+        : '';
       const match =
         item.servico.toLowerCase().includes(q) ||
         (item.usuario && item.usuario.toLowerCase().includes(q)) ||
         (item.url && item.url.toLowerCase().includes(q)) ||
-        (item.notas && item.notas.toLowerCase().includes(q));
+        (item.notas && item.notas.toLowerCase().includes(q)) ||
+        (item.categoria && item.categoria.toLowerCase().includes(q)) ||
+        tagsStr.includes(q) ||
+        fieldsStr.includes(q);
       if (!match) return false;
+    }
+
+    if (isTrashView) return true;
+
+    if (state.folderFilter) {
+      const cat = (item.categoria || 'Geral').trim() || 'Geral';
+      return cat === state.folderFilter;
     }
 
     if (state.categoryFilter === 'favorites') {
@@ -934,9 +1080,12 @@ function renderCards() {
     return true;
   });
 
-  const totalCount = state.entries.length;
-  const favCount = state.entries.filter((item) => Boolean(item.favorito)).length;
-  const totpCount = state.entries.filter((item) => Boolean(item.totp_secret)).length;
+  const filtered = sortEntries(filteredRaw);
+
+  const totalCount = activeEntries.length;
+  const favCount = activeEntries.filter((item) => Boolean(item.favorito)).length;
+  const totpCount = activeEntries.filter((item) => Boolean(item.totp_secret)).length;
+  const trashCount = trashEntries.length;
 
   const totalBadge = document.getElementById('nav-count-total');
   if (totalBadge) totalBadge.innerText = totalCount;
@@ -944,9 +1093,15 @@ function renderCards() {
   if (favBadge) favBadge.innerText = favCount;
   const totpBadge = document.getElementById('nav-count-totp');
   if (totpBadge) totpBadge.innerText = totpCount;
+  const trashBadge = document.getElementById('nav-count-trash');
+  if (trashBadge) trashBadge.innerText = trashCount;
+
+  renderSidebarFolders(activeEntries);
 
   if (counterEl) {
-    if (filtered.length === totalCount) {
+    if (isTrashView) {
+      counterEl.innerText = `${filtered.length} na lixeira`;
+    } else if (filtered.length === totalCount) {
       counterEl.innerText = `${totalCount} ${totalCount === 1 ? 'credencial' : 'credenciais'}`;
     } else {
       counterEl.innerText = `${filtered.length} de ${totalCount} credenciais`;
@@ -968,7 +1123,7 @@ function renderCards() {
     if (state.selectedEntryId === entry.id) {
       card.classList.add('selected');
     }
-    card.setAttribute('draggable', 'true');
+    card.setAttribute('draggable', state.sortBy === 'manual' && !isTrashView ? 'true' : 'false');
     card.dataset.id = entry.id;
 
     const initials = (entry.servico || 'AC')
@@ -987,6 +1142,15 @@ function renderCards() {
     const totpFormatted = totpCodeRaw
       ? (totpCodeRaw.length === 6 ? `${totpCodeRaw.slice(0, 3)} ${totpCodeRaw.slice(3)}` : totpCodeRaw)
       : '--- ---';
+    const categoria = (entry.categoria || 'Geral').trim() || 'Geral';
+    const tags = Array.isArray(entry.tags) ? entry.tags : [];
+    const showTagsRow = categoria !== 'Geral' || tags.length > 0;
+    const tagsRowHtml = showTagsRow
+      ? `<div class="card-tags-row">
+          ${categoria !== 'Geral' ? `<span class="folder-chip">${escapeHtml(categoria)}</span>` : ''}
+          ${tags.slice(0, 4).map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`).join('')}
+        </div>`
+      : '';
 
     if (isList) {
       card.innerHTML = `
@@ -997,7 +1161,7 @@ function renderCards() {
           </div>
           <div class="service-info">
             <div class="service-name" title="${escapeHtml(entry.servico)}">${escapeHtml(entry.servico)}</div>
-            <div class="service-sub">${entry.atualizado_em || entry.criado_em || 'Protegido'}</div>
+            <div class="service-sub">${isTrashView ? `Excluído em ${escapeHtml(entry.deleted_at)}` : escapeHtml(categoria)}</div>
           </div>
         </div>
 
@@ -1010,7 +1174,7 @@ function renderCards() {
             <span class="strength-dot"></span>${strength.label}
           </span>
           ${
-            entry.totp_secret
+            !isTrashView && entry.totp_secret
               ? `<button type="button" class="row-totp-chip" title="Copiar código 2FA" onclick="copyTotp('${entry.id}', event)">
                   ${buildTotpRingHtml(remainingNow)}
                   <span id="totp-val-${entry.id}">${totpFormatted}</span>
@@ -1020,16 +1184,23 @@ function renderCards() {
         </div>
 
         <div class="row-col-actions">
-          <button type="button" class="btn-primary row-btn-copy" onclick="copyPassword('${entry.id}', event)">Senha</button>
-          <button type="button" class="btn-secondary row-btn-copy" onclick="copyUser('${entry.id}', event)">Usuário</button>
-          <button type="button" class="btn-icon-btn" title="Auto-Type (Ctrl+Alt+V)" onclick="triggerAutoType('${entry.id}', event)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
-          </button>
-          <button type="button" class="btn-star ${isFav ? 'active' : ''}" title="${isFav ? 'Remover dos favoritos' : 'Favoritar'}" onclick="toggleFavorite('${entry.id}', event)">
-            <svg width="14" height="14" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
-              <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-            </svg>
-          </button>
+          ${
+            isTrashView
+              ? `<button type="button" class="btn-primary row-btn-copy" onclick="restoreEntry('${entry.id}', event)">Restaurar</button>
+                 <button type="button" class="btn-danger-ghost" title="Excluir permanentemente" onclick="promptDelete('${entry.id}', null, event)">
+                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                 </button>`
+              : `<button type="button" class="btn-primary row-btn-copy" onclick="copyPassword('${entry.id}', event)">Senha</button>
+                 <button type="button" class="btn-secondary row-btn-copy" onclick="copyUser('${entry.id}', event)">Usuário</button>
+                 <button type="button" class="btn-icon-btn" title="Auto-Type (Ctrl+Alt+V)" onclick="triggerAutoType('${entry.id}', event)">
+                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+                 </button>
+                 <button type="button" class="btn-star ${isFav ? 'active' : ''}" title="${isFav ? 'Remover dos favoritos' : 'Favoritar'}" onclick="toggleFavorite('${entry.id}', event)">
+                   <svg width="14" height="14" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+                     <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                   </svg>
+                 </button>`
+          }
         </div>
 
         <div class="card-strength-bar">
@@ -1047,12 +1218,12 @@ function renderCards() {
               </div>
               <div class="service-info">
                 <div class="service-name" title="${escapeHtml(entry.servico)}">${escapeHtml(entry.servico)}</div>
-                <div class="service-sub">${entry.criado_em ? entry.criado_em : 'Protegido'}</div>
+                <div class="service-sub">${isTrashView ? `Excluído em ${escapeHtml(entry.deleted_at)}` : (entry.criado_em ? entry.criado_em : 'Protegido')}</div>
               </div>
             </div>
             <div class="card-header-actions">
               ${
-                siteUrl
+                !isTrashView && siteUrl
                   ? `<button type="button" class="btn-launch-site" title="Abrir site no navegador (${escapeAttr(siteUrl)})" onclick="openServiceUrl('${entry.id}', event)">
                       <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                         <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
@@ -1062,16 +1233,22 @@ function renderCards() {
                     </button>`
                   : ''
               }
-              <button type="button" class="btn-star ${isFav ? 'active' : ''}" title="${isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" onclick="toggleFavorite('${entry.id}', event)">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
-                  <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-                </svg>
-              </button>
+              ${
+                !isTrashView
+                  ? `<button type="button" class="btn-star ${isFav ? 'active' : ''}" title="${isFav ? 'Remover dos favoritos' : 'Adicionar aos favoritos'}" onclick="toggleFavorite('${entry.id}', event)">
+                      <svg width="15" height="15" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
+                        <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
+                      </svg>
+                    </button>`
+                  : ''
+              }
               <span class="strength-pill ${strength.cls}" title="Entropia estimada: ${strength.bits} bits">
                 <span class="strength-dot"></span>${strength.label}
               </span>
             </div>
           </div>
+
+          ${tagsRowHtml}
 
           <div class="card-data-section">
             <div class="card-data-row">
@@ -1092,7 +1269,7 @@ function renderCards() {
           }
 
           ${
-            entry.totp_secret
+            !isTrashView && entry.totp_secret
               ? `<div class="card-totp-box">
                   <div class="totp-left">
                     <span class="totp-badge-icon">2FA</span>
@@ -1108,29 +1285,40 @@ function renderCards() {
         </div>
 
         <div class="card-action-bar">
-          <div class="card-action-btns-left">
-            <button class="btn-primary" onclick="copyPassword('${entry.id}', event)">
-              Copiar Senha
-            </button>
-            <button class="btn-secondary" onclick="copyUser('${entry.id}', event)">
-              Usuário
-            </button>
-            <button class="btn-icon-btn" title="Mostrar/Ocultar" onclick="toggleCardPassword('${entry.id}', null, event)">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-            </button>
-            <button class="btn-icon-btn" title="Auto-Type (Digitar Credenciais no Aplicativo ou Navegador Anterior)" onclick="triggerAutoType('${entry.id}', event)">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
-            </button>
-          </div>
+          ${
+            isTrashView
+              ? `<div class="card-action-btns-left">
+                  <button class="btn-primary" onclick="restoreEntry('${entry.id}', event)">Restaurar</button>
+                </div>
+                <div class="card-action-btns-right">
+                  <button class="btn-danger-ghost" title="Excluir permanentemente" onclick="promptDelete('${entry.id}', null, event)">
+                    Excluir permanentemente
+                  </button>
+                </div>`
+              : `<div class="card-action-btns-left">
+                  <button class="btn-primary" onclick="copyPassword('${entry.id}', event)">
+                    Copiar Senha
+                  </button>
+                  <button class="btn-secondary" onclick="copyUser('${entry.id}', event)">
+                    Usuário
+                  </button>
+                  <button class="btn-icon-btn" title="Mostrar/Ocultar" onclick="toggleCardPassword('${entry.id}', null, event)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                  </button>
+                  <button class="btn-icon-btn" title="Auto-Type (Digitar Credenciais no Aplicativo ou Navegador Anterior)" onclick="triggerAutoType('${entry.id}', event)">
+                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+                  </button>
+                </div>
 
-          <div class="card-action-btns-right">
-            <button class="btn-icon-btn" title="Editar" onclick="editEntry('${entry.id}', event)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
-            </button>
-            <button class="btn-danger-ghost" title="Excluir" onclick="promptDelete('${entry.id}', null, event)">
-              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
-            </button>
-          </div>
+                <div class="card-action-btns-right">
+                  <button class="btn-icon-btn" title="Editar" onclick="editEntry('${entry.id}', event)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
+                  </button>
+                  <button class="btn-danger-ghost" title="Mover para Lixeira" onclick="promptDelete('${entry.id}', null, event)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
+                  </button>
+                </div>`
+          }
         </div>
 
         <div class="card-strength-bar">
@@ -1365,33 +1553,80 @@ function triggerToast(msg, durationSec) {
   }, 100);
 }
 
+function addCustomFieldRow(label = '', value = '', sensitive = false) {
+  const container = document.getElementById('entry-custom-fields-list');
+  if (!container) return;
+
+  const row = document.createElement('div');
+  row.className = 'custom-field-row';
+  row.innerHTML = `
+    <input type="text" class="input-styled cf-label" placeholder="Nome (ex: PIN, Backup 2FA)" value="${escapeAttr(label)}">
+    <input type="text" class="input-styled cf-value" placeholder="Valor" value="${escapeAttr(value)}">
+    <label class="custom-field-sensitive" title="Mascarar valor por padrão no painel de detalhes">
+      <input type="checkbox" class="cf-sensitive" ${sensitive ? 'checked' : ''}> Oculto
+    </label>
+    <button type="button" class="btn-danger-ghost cf-remove" title="Remover campo" style="padding: 4px;">
+      <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+    </button>
+  `;
+  row.querySelector('.cf-remove').addEventListener('click', () => row.remove());
+  container.appendChild(row);
+}
+
+function collectCustomFields() {
+  const container = document.getElementById('entry-custom-fields-list');
+  if (!container) return [];
+  const fields = [];
+  container.querySelectorAll('.custom-field-row').forEach((row) => {
+    const label = (row.querySelector('.cf-label')?.value || '').trim();
+    const value = row.querySelector('.cf-value')?.value || '';
+    const sensitive = Boolean(row.querySelector('.cf-sensitive')?.checked);
+    if (label || value) {
+      fields.push({ label: label || 'Campo', value, sensitive });
+    }
+  });
+  return fields;
+}
+
 // Modal Adicionar / Editar
 function openEntryModal(entry = null) {
   const modal = document.getElementById('modal-entry');
   const title = document.getElementById('modal-entry-title');
   const idInput = document.getElementById('entry-id');
   const servInput = document.getElementById('entry-service');
+  const catInput = document.getElementById('entry-category');
+  const tagsInput = document.getElementById('entry-tags');
   const userInput = document.getElementById('entry-username');
   const urlInput = document.getElementById('entry-url');
   const passInput = document.getElementById('entry-password');
   const totpInput = document.getElementById('entry-totp');
   const notesInput = document.getElementById('entry-notes');
+  const cfList = document.getElementById('entry-custom-fields-list');
+
+  if (cfList) cfList.innerHTML = '';
 
   if (entry) {
     title.innerText = 'Editar credencial';
     idInput.value = entry.id;
     servInput.value = entry.servico;
+    if (catInput) catInput.value = entry.categoria || 'Geral';
+    if (tagsInput) tagsInput.value = Array.isArray(entry.tags) ? entry.tags.join(', ') : '';
     userInput.value = entry.usuario || '';
     urlInput.value = entry.url || '';
     passInput.value = entry.senha || '';
     passInput.type = 'password';
     if (totpInput) totpInput.value = entry.totp_secret || '';
     notesInput.value = entry.notas || '';
+    if (Array.isArray(entry.custom_fields)) {
+      entry.custom_fields.forEach((cf) => addCustomFieldRow(cf.label || '', cf.value || '', Boolean(cf.sensitive)));
+    }
     updateEntropyMeter(entry.senha, 'entry-meter-fill', 'entry-meter-label', 'entry-meter-bits');
   } else {
     title.innerText = 'Nova credencial AegisCore';
     idInput.value = '';
     servInput.value = '';
+    if (catInput) catInput.value = state.folderFilter || 'Geral';
+    if (tagsInput) tagsInput.value = '';
     userInput.value = '';
     urlInput.value = '';
     passInput.value = '';
@@ -1422,12 +1657,16 @@ async function handleSaveEntry(e) {
   if (e) e.preventDefault();
   const id = document.getElementById('entry-id').value;
   const servico = document.getElementById('entry-service').value.trim();
+  const categoria = (document.getElementById('entry-category')?.value || 'Geral').trim() || 'Geral';
+  const tagsRaw = (document.getElementById('entry-tags')?.value || '').trim();
+  const tags = tagsRaw ? tagsRaw.split(',').map((t) => t.trim()).filter(Boolean) : [];
   const usuario = document.getElementById('entry-username').value.trim();
   const url = document.getElementById('entry-url').value.trim();
   const senha = document.getElementById('entry-password').value;
   const totpInput = document.getElementById('entry-totp');
   const totp_secret = totpInput ? totpInput.value.trim() : '';
   const notas = document.getElementById('entry-notes').value.trim();
+  const custom_fields = collectCustomFields();
 
   if (!servico || !senha) {
     alert('Serviço e senha são obrigatórios.');
@@ -1438,11 +1677,14 @@ async function handleSaveEntry(e) {
   const payload = {
     id: id || undefined,
     servico,
+    categoria,
+    tags,
     usuario,
     senha,
     url,
     notas,
     totp_secret,
+    custom_fields,
     favorito: existing ? Boolean(existing.favorito) : false,
   };
 
@@ -1460,38 +1702,112 @@ async function handleSaveEntry(e) {
   }
 }
 
-// Modal Exclusão
+// Modal Exclusão / Lixeira
 window.promptDelete = function (id, serviceName, event) {
   if (event) {
     event.stopPropagation();
     event.preventDefault();
   }
-  state.pendingDeleteId = id;
   const entry = state.entries.find((e) => e.id === id);
+  const isAlreadyTrashed = Boolean(entry?.deleted_at);
+  state.pendingDeleteId = id;
+  state.pendingDeleteMode = isAlreadyTrashed ? 'permanent' : 'trash';
+
   const name = serviceName || (entry ? entry.servico : 'esta credencial');
-  const nameEl = document.getElementById('delete-service-name');
-  if (nameEl) nameEl.innerText = name;
+  const headingEl = document.getElementById('delete-modal-heading');
+  const descEl = document.getElementById('delete-modal-desc');
+  const confirmBtn = document.getElementById('btn-confirm-delete');
+
+  if (isAlreadyTrashed) {
+    if (headingEl) headingEl.innerText = 'Excluir permanentemente';
+    if (descEl) {
+      descEl.innerHTML = `Tem certeza que deseja apagar <strong style="color: var(--text-primary);">${escapeHtml(name)}</strong> de forma irreversível? Esta ação não pode ser desfeita.`;
+    }
+    if (confirmBtn) confirmBtn.innerText = 'Excluir para sempre';
+  } else {
+    if (headingEl) headingEl.innerText = 'Mover para a Lixeira';
+    if (descEl) {
+      descEl.innerHTML = `Deseja mover a credencial de <strong style="color: var(--text-primary);">${escapeHtml(name)}</strong> para a Lixeira? Você poderá restaurá-la quando quiser.`;
+    }
+    if (confirmBtn) confirmBtn.innerText = 'Mover para Lixeira';
+  }
+
   document.getElementById('modal-delete').classList.add('active');
 };
+
+function promptEmptyTrash() {
+  const trashCount = state.entries.filter((e) => Boolean(e.deleted_at)).length;
+  if (trashCount === 0) {
+    triggerToast('A Lixeira já está vazia', 2);
+    return;
+  }
+  state.pendingDeleteId = null;
+  state.pendingDeleteMode = 'empty_trash';
+
+  const headingEl = document.getElementById('delete-modal-heading');
+  const descEl = document.getElementById('delete-modal-desc');
+  const confirmBtn = document.getElementById('btn-confirm-delete');
+
+  if (headingEl) headingEl.innerText = 'Esvaziar Lixeira';
+  if (descEl) {
+    descEl.innerHTML = `Deseja apagar permanentemente <strong style="color: var(--text-primary);">${trashCount} ${trashCount === 1 ? 'credencial' : 'credenciais'}</strong> da Lixeira? Esta ação é irreversível.`;
+  }
+  if (confirmBtn) confirmBtn.innerText = 'Esvaziar agora';
+  document.getElementById('modal-delete').classList.add('active');
+}
 
 function closeDeleteModal() {
   document.getElementById('modal-delete').classList.remove('active');
   state.pendingDeleteId = null;
+  state.pendingDeleteMode = 'trash';
 }
 
 async function handleConfirmDelete() {
+  if (state.pendingDeleteMode === 'empty_trash') {
+    const res = await callApi('empty_trash');
+    if (res && res.success) {
+      state.entries = res.entries;
+      closeDeleteModal();
+      closeDetailDrawer();
+      renderCards();
+      updateHealthHud();
+      triggerToast(`Lixeira esvaziada (${res.removed} itens removidos)`, 3);
+    }
+    return;
+  }
+
   if (!state.pendingDeleteId) return;
-  const deletedId = state.pendingDeleteId;
-  const res = await callApi('delete_entry', deletedId);
+  const targetId = state.pendingDeleteId;
+  const apiFn = state.pendingDeleteMode === 'permanent' ? 'delete_entry' : 'trash_entry';
+  const res = await callApi(apiFn, targetId);
   if (res && res.success) {
     state.entries = res.entries;
     closeDeleteModal();
-    if (state.selectedEntryId === deletedId) closeDetailDrawer();
+    if (state.selectedEntryId === targetId) closeDetailDrawer();
     renderCards();
     updateHealthHud();
-    triggerToast('Credencial excluída', 3);
+    triggerToast(
+      state.pendingDeleteMode === 'permanent' ? 'Credencial excluída permanentemente' : 'Movida para a Lixeira',
+      3
+    );
   }
 }
+
+window.restoreEntry = async function (id, event) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+  const res = await callApi('restore_entry', id);
+  if (res && res.success) {
+    state.entries = res.entries;
+    if (state.selectedEntryId === id) closeDetailDrawer();
+    renderCards();
+    updateHealthHud();
+    refreshTotpTokens();
+    triggerToast('Credencial restaurada da Lixeira', 3);
+  }
+};
 
 // Gerador de Senhas e Frases-Senha
 async function openGenModal() {
@@ -2300,6 +2616,9 @@ function openDetailDrawer(entryId) {
   if (!entry) return;
   state.selectedEntryId = entryId;
   state.drawerPassVisible = false;
+  state.drawerHistoryOpen = false;
+  state.drawerRevealedFields = {};
+  state.drawerRevealedHistory = {};
   callApi('set_active_entry', entryId).catch(() => {});
 
   document.querySelectorAll('.credential-card, .credential-row').forEach((el) => {
@@ -2314,6 +2633,9 @@ function openDetailDrawer(entryId) {
 function closeDetailDrawer() {
   state.selectedEntryId = null;
   state.drawerPassVisible = false;
+  state.drawerHistoryOpen = false;
+  state.drawerRevealedFields = {};
+  state.drawerRevealedHistory = {};
   const backdrop = document.getElementById('detail-drawer-backdrop');
   if (backdrop) backdrop.classList.remove('active');
   document.querySelectorAll('.credential-card, .credential-row').forEach((el) => {
@@ -2324,6 +2646,40 @@ function closeDetailDrawer() {
 window.toggleDrawerPassword = function () {
   state.drawerPassVisible = !state.drawerPassVisible;
   renderDetailDrawer();
+};
+
+window.toggleDrawerHistory = function () {
+  state.drawerHistoryOpen = !state.drawerHistoryOpen;
+  renderDetailDrawer();
+};
+
+window.toggleDrawerCustomField = function (idx) {
+  state.drawerRevealedFields[idx] = !state.drawerRevealedFields[idx];
+  renderDetailDrawer();
+};
+
+window.toggleDrawerHistoryItem = function (idx) {
+  state.drawerRevealedHistory[idx] = !state.drawerRevealedHistory[idx];
+  renderDetailDrawer();
+};
+
+window.copyDrawerCustomField = async function (idx) {
+  const entry = state.entries.find((e) => e.id === state.selectedEntryId);
+  const cf = entry?.custom_fields?.[idx];
+  if (!cf || !cf.value) return;
+  const isSens = Boolean(cf.sensitive);
+  const res = await callApi('copy_to_clipboard', cf.value, isSens);
+  const timeout = isSens ? ((res && res.timeout) ? res.timeout : (state.settings?.clipboard_clear_seconds || 15)) : 3;
+  triggerToast(`${cf.label || 'Campo'} copiado`, timeout);
+};
+
+window.copyHistoryPassword = async function (idx) {
+  const entry = state.entries.find((e) => e.id === state.selectedEntryId);
+  const item = entry?.password_history?.[idx];
+  if (!item || !item.senha) return;
+  const res = await callApi('copy_to_clipboard', item.senha, true);
+  const timeout = (res && res.timeout) ? res.timeout : (state.settings?.clipboard_clear_seconds || 15);
+  triggerToast('Senha anterior copiada com segurança', timeout);
 };
 
 function renderDetailDrawer() {
@@ -2378,7 +2734,97 @@ function renderDetailDrawer() {
 
   if (!bodyEl) return;
 
+  const categoria = (entry.categoria || 'Geral').trim() || 'Geral';
+  const tags = Array.isArray(entry.tags) ? entry.tags : [];
+  const customFields = Array.isArray(entry.custom_fields) ? entry.custom_fields : [];
+  const history = Array.isArray(entry.password_history) ? entry.password_history : [];
+  const isTrashed = Boolean(entry.deleted_at);
+
+  const btnEdit = document.getElementById('drawer-btn-edit');
+  const btnAutotype = document.getElementById('drawer-btn-autotype');
+  if (btnEdit) btnEdit.style.display = isTrashed ? 'none' : 'inline-flex';
+  if (btnAutotype) {
+    if (isTrashed) {
+      btnAutotype.innerText = 'Restaurar da Lixeira';
+      btnAutotype.onclick = (e) => restoreEntry(entry.id, e);
+    } else {
+      btnAutotype.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6.01" y2="8"/><line x1="10" y1="8" x2="10.01" y2="8"/><line x1="14" y1="8" x2="14.01" y2="8"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg> Auto-Type (Ctrl+Alt+V)`;
+      btnAutotype.onclick = null;
+    }
+  }
+
+  const customFieldsHtml = customFields.length > 0
+    ? customFields
+        .map((cf, idx) => {
+          const masked = Boolean(cf.sensitive) && !state.drawerRevealedFields[idx];
+          return `
+            <div class="drawer-field-card">
+              <div class="drawer-field-top">
+                <span class="drawer-field-label">${escapeHtml(cf.label || 'Campo')}</span>
+                ${cf.sensitive ? '<span class="tag-chip">Oculto</span>' : ''}
+              </div>
+              <div class="drawer-field-value-row">
+                <div class="drawer-field-value ${cf.sensitive ? 'mono' : ''}">
+                  ${masked ? '••••••••••••' : escapeHtml(cf.value || '')}
+                </div>
+                <div class="drawer-field-actions">
+                  ${
+                    cf.sensitive
+                      ? `<button type="button" class="btn-icon-btn" title="Mostrar/Ocultar" onclick="toggleDrawerCustomField(${idx})">
+                          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                        </button>`
+                      : ''
+                  }
+                  <button type="button" class="btn-secondary" style="padding: 4px 9px; font-size: 11px;" onclick="copyDrawerCustomField(${idx})">Copiar</button>
+                </div>
+              </div>
+            </div>
+          `;
+        })
+        .join('')
+    : '';
+
+  const historyHtml = history.length > 0
+    ? `<div class="drawer-field-card">
+        <button type="button" class="drawer-history-toggle" onclick="toggleDrawerHistory()">
+          <span>Histórico de Senhas (${history.length})</span>
+          <span>${state.drawerHistoryOpen ? '▲' : '▼'}</span>
+        </button>
+        ${
+          state.drawerHistoryOpen
+            ? `<div class="drawer-history-list">
+                ${history
+                  .map((h, idx) => {
+                    const vis = Boolean(state.drawerRevealedHistory[idx]);
+                    return `
+                      <div class="history-item-row">
+                        <div class="history-item-info">
+                          <div class="history-item-pass">${vis ? escapeHtml(h.senha) : '••••••••••••'}</div>
+                          <div class="history-item-date">Substituída em ${escapeHtml(h.alterada_em || '—')}</div>
+                        </div>
+                        <div class="drawer-field-actions">
+                          <button type="button" class="btn-icon-btn" title="Mostrar/Ocultar" onclick="toggleDrawerHistoryItem(${idx})">
+                            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                          </button>
+                          <button type="button" class="btn-secondary" style="padding: 3px 8px; font-size: 10.5px;" onclick="copyHistoryPassword(${idx})">Copiar</button>
+                        </div>
+                      </div>
+                    `;
+                  })
+                  .join('')}
+              </div>`
+            : ''
+        }
+      </div>`
+    : '';
+
   bodyEl.innerHTML = `
+    <div class="card-tags-row" style="margin-bottom: 0;">
+      <span class="folder-chip">📁 ${escapeHtml(categoria)}</span>
+      ${tags.map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`).join('')}
+      ${isTrashed ? `<span class="strength-pill weak"><span class="strength-dot"></span>Na Lixeira (${escapeHtml(entry.deleted_at)})</span>` : ''}
+    </div>
+
     <div class="drawer-field-card">
       <div class="drawer-field-top">
         <span class="drawer-field-label">Usuário / E-mail</span>
@@ -2443,6 +2889,8 @@ function renderDetailDrawer() {
         : ''
     }
 
+    ${customFieldsHtml}
+
     ${
       entry.notas
         ? `<div class="drawer-field-card">
@@ -2453,6 +2901,8 @@ function renderDetailDrawer() {
           </div>`
         : ''
     }
+
+    ${historyHtml}
 
     <div class="drawer-meta-grid">
       <div class="drawer-meta-box">
@@ -2574,12 +3024,16 @@ function renderCommandPalette(rawQuery) {
   const q = String(rawQuery || '').trim().toLowerCase();
   const matchedEntries = state.entries
     .filter((item) => {
+      if (item.deleted_at) return false;
       if (!q) return true;
+      const tagsStr = Array.isArray(item.tags) ? item.tags.join(' ').toLowerCase() : '';
       return (
         item.servico.toLowerCase().includes(q) ||
         (item.usuario && item.usuario.toLowerCase().includes(q)) ||
         (item.url && item.url.toLowerCase().includes(q)) ||
-        (item.notas && item.notas.toLowerCase().includes(q))
+        (item.notas && item.notas.toLowerCase().includes(q)) ||
+        (item.categoria && item.categoria.toLowerCase().includes(q)) ||
+        tagsStr.includes(q)
       );
     })
     .slice(0, 8)
