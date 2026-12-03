@@ -86,7 +86,31 @@ Criar a extensão oficial para Google Chrome, Brave, Edge e Firefox (Manifest V3
 
 ---
 
-## 🧩 Versão 2.1.0 — Evolução & Recursos Avançados (Próximos Passos)
-* Suporte a múltiplos cofres isolados (Pessoal, Trabalho, Projetos).
-* Detecção e oferta automática para salvar novas senhas digitadas no navegador.
-* Atalho configurável de extensão para ativação rápida (`Alt + Shift + V`).
+## 📦 Versão 2.1.0 — Redesign "Desert Gold 2.0" & UX de Elite (Versão Atual)
+
+### 🎯 Objetivos
+Elevar a interface e a experiência de uso diário do AegisCore ao padrão de produto comercial de alta precisão, mantendo a operação 100% offline e zero telemetria.
+
+### 🧩 Funcionalidades Entregues
+1. **Alternância Grade vs. Lista Compacta + Gaveta Lateral de Inspeção (Vault Inspector Drawer)**
+   - Alternância instantânea entre visualização em Grade e Lista Compacta de alta densidade com persistência em `settings.json`.
+   - Gaveta lateral deslizante para inspeção completa da credencial (usuário, senha com medidor de entropia detalhado, 2FA/TOTP, URL clicável, notas completas sem corte e ação rápida de Auto-Type).
+2. **Paleta de Comandos (`Ctrl + K`)**
+   - Busca estilo Spotlight/Raycast com navegação total por teclado (`↑/↓`, `Enter`, `Shift+Enter` para copiar senha, `Alt+Enter` para Auto-Type, `Esc`).
+   - Acesso imediato a credenciais e comandos rápidos do sistema.
+3. **Polimento Visual Desert Gold 2.0 & Micro-interações**
+   - Anel circular SVG animado de contagem regressiva de 30s no 2FA/TOTP com alerta visual nos últimos 5 segundos.
+   - Indicador real de força da senha (pílula + barra hairline) substituindo o badge genérico nos cards.
+   - Toast de área de transferência com barra de progresso contínua sincronizada com o timer de limpeza.
+4. **Central de Configurações com Abas & Modo 100% Offline Real**
+   - Configurações reorganizadas em 4 abas (*Segurança*, *Auto-Type*, *Navegador*, *Privacidade*).
+   - Remoção completa de requisições externas do Google Fonts e correção das fontes locais empacotadas.
+   - Toggle explícito de privacidade para favicons externos (desativado por padrão, usando monogramas geométricos locais).
+
+---
+
+## 🧩 Próximos Releases Planejados
+* **v2.2.0:** Categorias/Pastas, Tags personalizadas, Lixeira (Trash) com restauração, Histórico de Senhas e Campos Customizados.
+* **v2.3.0:** Novos tipos de itens (Notas Seguras, Cartões, Chaves de API/SSH), Troca de Senha Mestra, Backup Criptografado (`.aegis`) e Múltiplos Cofres.
+* **v2.4.0:** Extensão Companion 2.0 (detecção e salvamento automático de senhas no navegador, gerador inline e atalho `Alt+Shift+V`).
+* **v2.5.0:** Auditoria profunda (senhas antigas + verificação opcional k-Anonymity) e Desbloqueio Rápido no Windows.

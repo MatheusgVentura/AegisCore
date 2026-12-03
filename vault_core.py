@@ -707,6 +707,9 @@ DEFAULT_SETTINGS = {
     "browser_integration_enabled": True,
     "companion_port": 18291,
     "paired_clients": [],
+    "view_mode": "grid",
+    "fetch_favicons": False,
+    "auto_check_updates": True,
 }
 
 
@@ -751,6 +754,12 @@ def carregar_configuracoes(settings_path: str | None = None) -> dict:
                             pass
                     if "paired_clients" in dados and isinstance(dados["paired_clients"], list):
                         config["paired_clients"] = list(dados["paired_clients"])
+                    if "view_mode" in dados and dados["view_mode"] in ("grid", "list"):
+                        config["view_mode"] = dados["view_mode"]
+                    if "fetch_favicons" in dados:
+                        config["fetch_favicons"] = bool(dados["fetch_favicons"])
+                    if "auto_check_updates" in dados:
+                        config["auto_check_updates"] = bool(dados["auto_check_updates"])
         except Exception:
             pass
 
@@ -793,6 +802,12 @@ def salvar_configuracoes(novas_configuracoes: dict, settings_path: str | None = 
                 pass
         if "paired_clients" in novas_configuracoes and isinstance(novas_configuracoes["paired_clients"], list):
             config["paired_clients"] = list(novas_configuracoes["paired_clients"])
+        if "view_mode" in novas_configuracoes and novas_configuracoes["view_mode"] in ("grid", "list"):
+            config["view_mode"] = novas_configuracoes["view_mode"]
+        if "fetch_favicons" in novas_configuracoes:
+            config["fetch_favicons"] = bool(novas_configuracoes["fetch_favicons"])
+        if "auto_check_updates" in novas_configuracoes:
+            config["auto_check_updates"] = bool(novas_configuracoes["auto_check_updates"])
 
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     temp_path = f"{path}.tmp"

@@ -49,6 +49,16 @@ jobs:
         run: |
           & "C:\Program Files (x86)\Inno Setup 6\ISCC.exe" installer.iss
 
+      - name: Generate SHA-256 Checksums
+        shell: pwsh
+        run: |
+          $files = Get-ChildItem -Path "dist" -Include "AegisCore-v*-Setup.exe","AegisCore-Portable-Windows.zip","AegisCore-Companion-Extension-*.zip" -Recurse
+          $lines = foreach ($f in $files) {
+            $hash = (Get-FileHash -Path $f.FullName -Algorithm SHA256).Hash.ToLower()
+            "$hash  $($f.Name)"
+          }
+          $lines | Out-File -FilePath "dist/SHA256SUMS.txt" -Encoding ascii
+
       - name: Create GitHub Release
         uses: softprops/action-gh-release@v2
         if: startsWith(github.ref, 'refs/tags/')
@@ -57,6 +67,7 @@ jobs:
             dist/AegisCore-Portable-Windows.zip
             dist/AegisCore-v*-Setup.exe
             dist/AegisCore-Companion-Extension-*.zip
+            dist/SHA256SUMS.txt
           draft: false
           prerelease: false
           generate_release_notes: true

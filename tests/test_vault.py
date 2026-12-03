@@ -662,3 +662,33 @@ def test_vault_api_companion_methods():
 
 
 
+
+
+def test_v210_settings_view_mode_and_offline_favicons(tmp_path):
+    settings_path = str(tmp_path / "settings_v210.json")
+
+    # Padrões seguros v2.1.0 (100% offline por padrão, visualização em grade)
+    defaults = vault_core.carregar_configuracoes(settings_path)
+    assert defaults["view_mode"] == "grid"
+    assert defaults["fetch_favicons"] is False
+
+    # Atualiza para lista compacta e ativa favicons externos
+    saved = vault_core.salvar_configuracoes(
+        {"view_mode": "list", "fetch_favicons": True},
+        settings_path=settings_path,
+    )
+    assert saved["view_mode"] == "list"
+    assert saved["fetch_favicons"] is True
+
+    # Recarrega do disco e verifica persistência
+    reloaded = vault_core.carregar_configuracoes(settings_path)
+    assert reloaded["view_mode"] == "list"
+    assert reloaded["fetch_favicons"] is True
+
+    # Valor inválido de view_mode deve ser ignorado, preservando o anterior válido
+    after_invalid = vault_core.salvar_configuracoes(
+        {"view_mode": "invalid_mode", "fetch_favicons": False},
+        settings_path=settings_path,
+    )
+    assert after_invalid["view_mode"] == "list"
+    assert after_invalid["fetch_favicons"] is False
