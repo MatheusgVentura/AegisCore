@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "AegisCore Companion",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Extensão oficial do AegisCore Password Vault — Preenchimento seguro de credenciais com 1 clique e 100% offline.",
   "author": "Matheus Ventura",
   "icons": {

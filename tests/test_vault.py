@@ -692,3 +692,102 @@ def test_v210_settings_view_mode_and_offline_favicons(tmp_path):
     )
     assert after_invalid["view_mode"] == "list"
     assert after_invalid["fetch_favicons"] is False
+
+
+def test_v220_categories_tags_custom_fields_and_password_history():
+    api = VaultApi()
+    assert api.create_vault("MestraV220!@#")["success"] is True
+
+    res_create = api.save_entry({
+        "servico": "AWS Console",
+        "usuario": "admin@corp.io",
+        "senha": "OldPassword!123456",
+        "categoria": "Servidores / Dev",
+        "tags": ["aws", "producao", "aws"],
+        "custom_fields": [
+            {"label": "Account ID", "value": "123456789012", "sensitive": False},
+            {"label": "Recovery Code", "value": "ABCD-EFGH", "sensitive": True},
+        ],
+    })
+    assert res_create["success"] is True
+    entry = res_create["entries"][0]
+    assert entry["categoria"] == "Servidores / Dev"
+    assert entry["tags"] == ["aws", "producao"]
+    assert len(entry["custom_fields"]) == 2
+    assert entry["custom_fields"][1]["sensitive"] is True
+    assert entry["password_history"] == []
+
+    # Atualiza senha -> deve registrar senha antiga no histórico
+    res_update = api.save_entry({
+        "id": entry["id"],
+        "servico": "AWS Console",
+        "usuario": "admin@corp.io",
+        "senha": "NewSuperStrongPassword!999",
+        "categoria": "Servidores / Dev",
+        "tags": "aws, critico",
+        "custom_fields": entry["custom_fields"],
+    })
+    assert res_update["success"] is True
+    updated = res_update["entries"][0]
+    assert updated["tags"] == ["aws", "critico"]
+    assert len(updated["password_history"]) == 1
+    assert updated["password_history"][0]["senha"] == "OldPassword!123456"
+    assert updated["password_history"][0]["alterada_em"]
+
+
+def test_v220_trash_restore_empty_and_isolation():
+    api = VaultApi()
+    assert api.create_vault("MestraTrash!@#")["success"] is True
+
+    r1 = api.save_entry({"servico": "GitHub", "usuario": "dev", "senha": "123", "categoria": "Trabalho"})
+    r2 = api.save_entry({"servico": "Nubank", "usuario": "me", "senha": "X9#kL2$mP8@qW4!vZ1", "categoria": "Finanças"})
+    gh_id = r1["entries"][0]["id"]
+    nu_id = r2["entries"][1]["id"]
+
+    # Move GitHub (senha fraca) para a Lixeira
+    res_trash = api.trash_entry(gh_id)
+    assert res_trash["success"] is True
+
+    # Extensão (get_entries / get_entry_by_id) deve ignorar item na lixeira
+    active = api.get_entries()
+    assert len(active) == 1
+    assert active[0]["id"] == nu_id
+    assert api.get_entry_by_id(gh_id) is None
+
+    # Saúde do cofre deve ignorar o item fraco que está na lixeira
+    health = api.get_vault_health()
+    assert health["total"] == 1
+    assert health["fracas_count"] == 0
+
+    # Exportação CSV deve ignorar item na lixeira
+    csv_out = vault_core.exportar_csv(api._cofre)
+    assert "Nubank" in csv_out
+    assert "GitHub" not in csv_out
+
+    # Restaura GitHub da Lixeira
+    res_restore = api.restore_entry(gh_id)
+    assert res_restore["success"] is True
+    assert len(api.get_entries()) == 2
+    assert api.get_entry_by_id(gh_id) is not None
+
+    # Move novamente e esvazia Lixeira
+    api.trash_entry(gh_id)
+    res_empty = api.empty_trash()
+    assert res_empty["success"] is True
+    assert res_empty["removed"] == 1
+    assert len(api._cofre) == 1
+
+
+def test_v220_sort_by_settings_persistence(tmp_path):
+    settings_path = str(tmp_path / "settings_v220.json")
+    defaults = vault_core.carregar_configuracoes(settings_path)
+    assert defaults["sort_by"] == "manual"
+
+    saved = vault_core.salvar_configuracoes({"sort_by": "name_asc"}, settings_path=settings_path)
+    assert saved["sort_by"] == "name_asc"
+
+    reloaded = vault_core.carregar_configuracoes(settings_path)
+    assert reloaded["sort_by"] == "name_asc"
+
+    after_invalid = vault_core.salvar_configuracoes({"sort_by": "bogus"}, settings_path=settings_path)
+    assert after_invalid["sort_by"] == "name_asc"

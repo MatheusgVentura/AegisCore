@@ -103,6 +103,46 @@ def normalizar_cofre(dados_descriptografados: Any) -> list[dict]:
                 item["favorito"] = False
             if "totp_secret" not in item or item.get("totp_secret") is None:
                 item["totp_secret"] = ""
+            if "categoria" not in item or not str(item.get("categoria") or "").strip():
+                item["categoria"] = "Geral"
+            else:
+                item["categoria"] = str(item["categoria"]).strip()
+            raw_tags = item.get("tags")
+            if isinstance(raw_tags, list):
+                item["tags"] = [str(t).strip() for t in raw_tags if str(t).strip()]
+            elif isinstance(raw_tags, str):
+                item["tags"] = [t.strip() for t in raw_tags.split(",") if t.strip()]
+            else:
+                item["tags"] = []
+            raw_fields = item.get("custom_fields")
+            if isinstance(raw_fields, list):
+                item["custom_fields"] = [
+                    {
+                        "label": str(cf.get("label") or "").strip(),
+                        "value": str(cf.get("value") or ""),
+                        "sensitive": bool(cf.get("sensitive", False)),
+                    }
+                    for cf in raw_fields
+                    if isinstance(cf, dict) and (str(cf.get("label") or "").strip() or str(cf.get("value") or ""))
+                ]
+            else:
+                item["custom_fields"] = []
+            raw_hist = item.get("password_history")
+            if isinstance(raw_hist, list):
+                item["password_history"] = [
+                    {
+                        "senha": str(h.get("senha") or ""),
+                        "alterada_em": str(h.get("alterada_em") or ""),
+                    }
+                    for h in raw_hist
+                    if isinstance(h, dict) and h.get("senha")
+                ][:10]
+            else:
+                item["password_history"] = []
+            if "deleted_at" not in item or item.get("deleted_at") is None:
+                item["deleted_at"] = ""
+            else:
+                item["deleted_at"] = str(item["deleted_at"]).strip()
             if "criado_em" not in item or not item.get("criado_em"):
                 item["criado_em"] = datetime.now().strftime("%d/%m/%Y %H:%M")
             if "atualizado_em" not in item or not item.get("atualizado_em"):
@@ -124,6 +164,11 @@ def normalizar_cofre(dados_descriptografados: Any) -> list[dict]:
                 "notas": info.get("notas", ""),
                 "totp_secret": info.get("totp_secret", ""),
                 "favorito": info.get("favorito", False),
+                "categoria": str(info.get("categoria") or "Geral").strip() or "Geral",
+                "tags": [],
+                "custom_fields": [],
+                "password_history": [],
+                "deleted_at": "",
                 "criado_em": info.get("criado_em", datetime.now().strftime("%d/%m/%Y %H:%M")),
                 "atualizado_em": info.get("atualizado_em", datetime.now().strftime("%d/%m/%Y %H:%M")),
             })
@@ -437,7 +482,9 @@ def analisar_saude_cofre(cofre: list[dict]) -> dict:
     - Senhas reutilizadas: penalidade proporcional de até 35 pontos.
     - Ausência de segundo fator (2FA / TOTP): penalidade proporcional de até 25 pontos.
     """
-    total = len(cofre) if cofre else 0
+    # Ignora itens na Lixeira durante a auditoria de saúde
+    ativos = [item for item in (cofre or []) if not item.get("deleted_at")]
+    total = len(ativos)
     if total == 0:
         return {
             "score": 100,
@@ -465,7 +512,7 @@ def analisar_saude_cofre(cofre: list[dict]) -> dict:
     com_totp_ids = []
     sem_totp_ids = []
 
-    for item in cofre:
+    for item in ativos:
         eid = str(item.get("id") or "")
         pwd = str(item.get("senha") or "")
         totp = str(item.get("totp_secret") or "").strip()
@@ -650,6 +697,17 @@ def importar_csv(conteudo_csv: str) -> tuple[list[dict], int]:
             or ""
         )
 
+        # Reconhecimento de Categoria / Pasta e Tags
+        categoria = (
+            cols.get("categoria")
+            or cols.get("category")
+            or cols.get("folder")
+            or cols.get("pasta")
+            or "Geral"
+        )
+        raw_tags = cols.get("tags") or ""
+        tags_list = [t.strip() for t in raw_tags.split(",") if t.strip()] if raw_tags else []
+
         # Se não tiver serviço nem senha, ignora a linha
         if not servico and not senha:
             continue
@@ -665,7 +723,12 @@ def importar_csv(conteudo_csv: str) -> tuple[list[dict], int]:
             "url": url,
             "notas": notas,
             "totp_secret": totp_secret,
-            "favorito": False,
+            "favorito": cols.get("favorito") in ("1", "true", "sim") or cols.get("favorite") in ("1", "true"),
+            "categoria": categoria or "Geral",
+            "tags": tags_list,
+            "custom_fields": [],
+            "password_history": [],
+            "deleted_at": "",
             "criado_em": agora,
             "atualizado_em": agora,
         })
@@ -681,9 +744,12 @@ def exportar_csv(cofre: list[dict]) -> str:
     writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
 
     # Cabeçalho
-    writer.writerow(["Servico", "Usuario", "Senha", "URL", "Notas", "TOTP_Secret", "Favorito", "Criado_Em"])
+    writer.writerow(["Servico", "Usuario", "Senha", "URL", "Notas", "TOTP_Secret", "Favorito", "Criado_Em", "Categoria", "Tags"])
 
     for item in cofre:
+        if item.get("deleted_at"):
+            continue
+        tags_str = ", ".join(item.get("tags") or []) if isinstance(item.get("tags"), list) else str(item.get("tags") or "")
         writer.writerow([
             str(item.get("servico") or ""),
             str(item.get("usuario") or ""),
@@ -693,6 +759,8 @@ def exportar_csv(cofre: list[dict]) -> str:
             str(item.get("totp_secret") or ""),
             "1" if item.get("favorito") else "0",
             str(item.get("criado_em") or ""),
+            str(item.get("categoria") or "Geral"),
+            tags_str,
         ])
 
     return output.getvalue()
@@ -710,6 +778,7 @@ DEFAULT_SETTINGS = {
     "view_mode": "grid",
     "fetch_favicons": False,
     "auto_check_updates": True,
+    "sort_by": "manual",
 }
 
 
@@ -760,6 +829,8 @@ def carregar_configuracoes(settings_path: str | None = None) -> dict:
                         config["fetch_favicons"] = bool(dados["fetch_favicons"])
                     if "auto_check_updates" in dados:
                         config["auto_check_updates"] = bool(dados["auto_check_updates"])
+                    if "sort_by" in dados and dados["sort_by"] in ("manual", "name_asc", "name_desc", "recent", "favorites"):
+                        config["sort_by"] = dados["sort_by"]
         except Exception:
             pass
 
@@ -808,6 +879,8 @@ def salvar_configuracoes(novas_configuracoes: dict, settings_path: str | None = 
             config["fetch_favicons"] = bool(novas_configuracoes["fetch_favicons"])
         if "auto_check_updates" in novas_configuracoes:
             config["auto_check_updates"] = bool(novas_configuracoes["auto_check_updates"])
+        if "sort_by" in novas_configuracoes and novas_configuracoes["sort_by"] in ("manual", "name_asc", "name_desc", "recent", "favorites"):
+            config["sort_by"] = novas_configuracoes["sort_by"]
 
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     temp_path = f"{path}.tmp"
