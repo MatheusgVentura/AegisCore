@@ -9,12 +9,13 @@ import json
 import os
 import re
 import subprocess
+import sys
 import tempfile
 import urllib.error
 import urllib.request
 from typing import Callable
 
-APP_VERSION = "2.2.1"
+APP_VERSION = "2.2.2"
 GITHUB_REPO = "MatheusgVentura/AegisCore"
 GITHUB_LATEST_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 
@@ -222,11 +223,29 @@ def download_and_verify_installer(
 
 
 def launch_installer(installer_path: str) -> dict:
-    """Inicia o instalador Inno Setup em modo silencioso com reinício automático do app."""
+    """
+    Inicia o instalador Inno Setup em modo silencioso com reinício automático do app.
+    No Windows usa ShellExecuteW para evitar WinError 740 caso elevação seja solicitada.
+    """
     if not installer_path or not os.path.exists(installer_path):
         return {"success": False, "error": "Arquivo do instalador não encontrado."}
 
+    args = "/SILENT /CLOSEAPPLICATIONS /RESTARTAPPLICATIONS"
     try:
+        if sys.platform == "win32":
+            import ctypes
+            ret = ctypes.windll.shell32.ShellExecuteW(
+                None,
+                "open",
+                installer_path,
+                args,
+                os.path.dirname(installer_path),
+                1,
+            )
+            if int(ret) <= 32:
+                return {"success": False, "error": f"Windows recusou iniciar o instalador (código {ret})."}
+            return {"success": True}
+
         subprocess.Popen(
             [
                 installer_path,
