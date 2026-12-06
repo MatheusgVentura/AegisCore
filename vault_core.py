@@ -258,6 +258,68 @@ def salvar_cofre(cofre: list[dict], chave: bytes, salt: bytes, vault_path: str |
                 raise
             time.sleep(0.05)
 
+    # 4. Espelhamento automático criptografado (ex: Google Drive / OneDrive) se configurado
+    if os.path.abspath(vault_path) == os.path.abspath(VAULT_FILE):
+        try:
+            cfg = carregar_configuracoes()
+            backup_dir = str(cfg.get("auto_backup_dir") or "").strip()
+            if backup_dir:
+                espelhar_backup_criptografado(vault_path, backup_dir)
+        except Exception:
+            # Nunca interrompe o salvamento principal se a pasta de nuvem estiver indisponível
+            pass
+
+
+def espelhar_backup_criptografado(vault_path: str, target_dir: str) -> dict:
+    """
+    Copia atomicamente o arquivo criptografado vault.enc para uma pasta de backup
+    (ex: Google Drive, OneDrive, Dropbox ou HD externo).
+    """
+    if not vault_path or not os.path.exists(vault_path):
+        return {"success": False, "error": "Arquivo do cofre ainda não existe."}
+
+    target_dir = str(target_dir or "").strip()
+    if not target_dir or not os.path.isdir(target_dir):
+        return {"success": False, "error": "Pasta de backup não encontrada ou inacessível."}
+
+    dest_file = os.path.join(target_dir, "AegisCore-vault.enc")
+    temp_dest = f"{dest_file}.tmp"
+
+    try:
+        with open(vault_path, "rb") as src:
+            raw_bytes = src.read()
+
+        with open(temp_dest, "wb") as dst:
+            dst.write(raw_bytes)
+            dst.flush()
+            os.fsync(dst.fileno())
+
+        if os.path.exists(dest_file):
+            try:
+                shutil.copy2(dest_file, f"{dest_file}.bak")
+            except Exception:
+                pass
+
+        for tentativa in range(5):
+            try:
+                os.replace(temp_dest, dest_file)
+                break
+            except PermissionError:
+                if tentativa == 4:
+                    raise
+                time.sleep(0.05)
+
+        agora = datetime.now().strftime("%d/%m/%Y %H:%M")
+        salvar_configuracoes({"last_auto_backup": agora})
+        return {"success": True, "path": dest_file, "timestamp": agora}
+    except Exception as e:
+        try:
+            if os.path.exists(temp_dest):
+                os.remove(temp_dest)
+        except Exception:
+            pass
+        return {"success": False, "error": f"Falha ao espelhar backup: {str(e)}"}
+
 
 def gerar_senha_forte(
     tamanho: int = 24,
@@ -779,6 +841,8 @@ DEFAULT_SETTINGS = {
     "fetch_favicons": False,
     "auto_check_updates": True,
     "sort_by": "manual",
+    "auto_backup_dir": "",
+    "last_auto_backup": "",
 }
 
 
@@ -831,6 +895,10 @@ def carregar_configuracoes(settings_path: str | None = None) -> dict:
                         config["auto_check_updates"] = bool(dados["auto_check_updates"])
                     if "sort_by" in dados and dados["sort_by"] in ("manual", "name_asc", "name_desc", "recent", "favorites"):
                         config["sort_by"] = dados["sort_by"]
+                    if "auto_backup_dir" in dados and isinstance(dados["auto_backup_dir"], str):
+                        config["auto_backup_dir"] = dados["auto_backup_dir"].strip()
+                    if "last_auto_backup" in dados and isinstance(dados["last_auto_backup"], str):
+                        config["last_auto_backup"] = dados["last_auto_backup"].strip()
         except Exception:
             pass
 
@@ -881,6 +949,10 @@ def salvar_configuracoes(novas_configuracoes: dict, settings_path: str | None = 
             config["auto_check_updates"] = bool(novas_configuracoes["auto_check_updates"])
         if "sort_by" in novas_configuracoes and novas_configuracoes["sort_by"] in ("manual", "name_asc", "name_desc", "recent", "favorites"):
             config["sort_by"] = novas_configuracoes["sort_by"]
+        if "auto_backup_dir" in novas_configuracoes and isinstance(novas_configuracoes["auto_backup_dir"], str):
+            config["auto_backup_dir"] = novas_configuracoes["auto_backup_dir"].strip()
+        if "last_auto_backup" in novas_configuracoes and isinstance(novas_configuracoes["last_auto_backup"], str):
+            config["last_auto_backup"] = novas_configuracoes["last_auto_backup"].strip()
 
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     temp_path = f"{path}.tmp"

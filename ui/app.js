@@ -255,6 +255,18 @@ function setupEventListeners() {
   const btnExportCsv = document.getElementById('btn-export-csv-action');
   if (btnExportCsv) btnExportCsv.addEventListener('click', handleExportCsv);
 
+  // Backup Automático Criptografado (Google Drive / OneDrive) & Restaurar .enc
+  const btnSelectAutoBackup = document.getElementById('btn-select-auto-backup');
+  if (btnSelectAutoBackup) btnSelectAutoBackup.addEventListener('click', handleSelectAutoBackupDir);
+  const btnRunAutoBackup = document.getElementById('btn-run-auto-backup-now');
+  if (btnRunAutoBackup) btnRunAutoBackup.addEventListener('click', handleRunAutoBackupNow);
+  const btnClearAutoBackup = document.getElementById('btn-clear-auto-backup');
+  if (btnClearAutoBackup) btnClearAutoBackup.addEventListener('click', handleClearAutoBackupDir);
+  const btnRestoreSetup = document.getElementById('btn-restore-vault-setup');
+  if (btnRestoreSetup) btnRestoreSetup.addEventListener('click', handleRestoreVaultFile);
+  const btnRestoreIo = document.getElementById('btn-restore-vault-io');
+  if (btnRestoreIo) btnRestoreIo.addEventListener('click', handleRestoreVaultFile);
+
   // Drag & Drop no dropzone CSV
   const dropzone = document.getElementById('csv-dropzone');
   if (dropzone) {
@@ -2202,8 +2214,91 @@ async function updateHealthHud() {
 function openIoModal() {
   document.getElementById('modal-io').classList.add('active');
   switchIoTab('import');
+  updateAutoBackupUi();
   const statusBox = document.getElementById('import-status');
   if (statusBox) statusBox.style.display = 'none';
+}
+
+function updateAutoBackupUi() {
+  const dir = state.settings?.auto_backup_dir || '';
+  const last = state.settings?.last_auto_backup || '';
+  const badge = document.getElementById('auto-backup-status-badge');
+  const pathBox = document.getElementById('auto-backup-path-box');
+  const lastLabel = document.getElementById('auto-backup-last-label');
+  const btnRun = document.getElementById('btn-run-auto-backup-now');
+  const btnClear = document.getElementById('btn-clear-auto-backup');
+
+  if (dir) {
+    if (badge) {
+      badge.innerText = 'Ativo';
+      badge.style.background = 'rgba(34, 197, 94, 0.15)';
+      badge.style.color = '#4ade80';
+    }
+    if (pathBox) pathBox.innerText = dir;
+    if (lastLabel) lastLabel.innerText = last ? `Último backup automático: ${last}` : 'Espelhamento ativo para próximas alterações.';
+    if (btnRun) btnRun.style.display = 'inline-flex';
+    if (btnClear) btnClear.style.display = 'inline-flex';
+  } else {
+    if (badge) {
+      badge.innerText = 'Desativado';
+      badge.style.background = 'rgba(196, 155, 89, 0.14)';
+      badge.style.color = 'var(--gold-primary)';
+    }
+    if (pathBox) pathBox.innerText = 'Nenhuma pasta selecionada.';
+    if (lastLabel) lastLabel.innerText = '';
+    if (btnRun) btnRun.style.display = 'none';
+    if (btnClear) btnClear.style.display = 'none';
+  }
+}
+
+async function handleSelectAutoBackupDir() {
+  const res = await callApi('select_auto_backup_dir');
+  if (!res || res.cancelled) return;
+  if (res.success) {
+    state.settings.auto_backup_dir = res.auto_backup_dir || '';
+    state.settings.last_auto_backup = res.last_auto_backup || '';
+    updateAutoBackupUi();
+    triggerToast(
+      res.backed_up
+        ? 'Backup automático ativado e cofre salvo na pasta!'
+        : 'Pasta de backup automático configurada!',
+      4
+    );
+  } else {
+    triggerToast(res.error || 'Falha ao configurar pasta de backup.', 4);
+  }
+}
+
+async function handleRunAutoBackupNow() {
+  const res = await callApi('run_auto_backup_now');
+  if (res && res.success) {
+    state.settings.last_auto_backup = res.timestamp || '';
+    updateAutoBackupUi();
+    triggerToast('Backup criptografado atualizado na pasta!', 3);
+  } else {
+    triggerToast(res?.error || 'Falha ao executar backup automático.', 4);
+  }
+}
+
+async function handleClearAutoBackupDir() {
+  const res = await callApi('clear_auto_backup_dir');
+  if (res && res.success) {
+    state.settings.auto_backup_dir = '';
+    updateAutoBackupUi();
+    triggerToast('Backup automático desativado', 3);
+  }
+}
+
+async function handleRestoreVaultFile() {
+  const res = await callApi('restore_vault_from_file');
+  if (!res || res.cancelled) return;
+  if (res.success) {
+    closeIoModal();
+    await handleLock(false);
+    triggerToast('Cofre restaurado! Digite sua Senha Mestra para desbloquear.', 5);
+  } else {
+    alert(res.error || 'Falha ao restaurar o arquivo de cofre.');
+  }
 }
 
 function closeIoModal() {

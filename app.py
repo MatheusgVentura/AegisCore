@@ -734,6 +734,97 @@ class VaultApi:
         except Exception as e:
             return {"success": False, "error": f"Erro ao salvar arquivo: {str(e)}"}
 
+    def select_auto_backup_dir(self) -> dict:
+        """Abre seletor nativo de pastas (ex: Google Drive / OneDrive) para backup automático criptografado."""
+        if not self._window:
+            return {"success": False, "error": "Janela indisponível."}
+
+        try:
+            result = self._window.create_file_dialog(webview.FOLDER_DIALOG)
+            if not result:
+                return {"cancelled": True}
+            folder_path = result[0] if isinstance(result, (list, tuple)) else result
+            folder_path = str(folder_path or "").strip()
+            if not folder_path or not os.path.isdir(folder_path):
+                return {"success": False, "error": "Pasta selecionada inválida."}
+
+            vault_core.salvar_configuracoes({"auto_backup_dir": folder_path})
+            mirror_res = vault_core.espelhar_backup_criptografado(vault_core.VAULT_FILE, folder_path)
+            settings = vault_core.carregar_configuracoes()
+            return {
+                "success": True,
+                "auto_backup_dir": folder_path,
+                "last_auto_backup": settings.get("last_auto_backup", ""),
+                "backup_path": mirror_res.get("path", ""),
+                "backed_up": bool(mirror_res.get("success")),
+            }
+        except Exception as e:
+            return {"success": False, "error": f"Erro ao selecionar pasta: {str(e)}"}
+
+    def clear_auto_backup_dir(self) -> dict:
+        """Desativa o backup automático criptografado."""
+        try:
+            vault_core.salvar_configuracoes({"auto_backup_dir": ""})
+            return {"success": True}
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def run_auto_backup_now(self) -> dict:
+        """Executa imediatamente o espelhamento criptografado do vault.enc para a pasta configurada."""
+        cfg = vault_core.carregar_configuracoes()
+        folder = str(cfg.get("auto_backup_dir") or "").strip()
+        if not folder:
+            return {"success": False, "error": "Nenhuma pasta de backup automático configurada."}
+        return vault_core.espelhar_backup_criptografado(vault_core.VAULT_FILE, folder)
+
+    def restore_vault_from_file(self) -> dict:
+        """
+        Permite restaurar um arquivo vault.enc / AegisCore-vault.enc existente (ex: após formatar o PC).
+        Valida integridade mínima do cabeçalho criptográfico (>= 44 bytes) antes de substituir.
+        """
+        if not self._window:
+            return {"success": False, "error": "Janela indisponível."}
+
+        file_types = ("Cofre Criptografado (*.enc)", "Todos os arquivos (*.*)")
+        try:
+            result = self._window.create_file_dialog(
+                webview.OPEN_DIALOG,
+                allow_multiple=False,
+                file_types=file_types,
+            )
+            if not result:
+                return {"cancelled": True}
+            src_path = result[0] if isinstance(result, (list, tuple)) else result
+            if not src_path or not os.path.exists(src_path):
+                return {"success": False, "error": "Arquivo não encontrado."}
+
+            with open(src_path, "rb") as f:
+                data = f.read()
+
+            if len(data) < 44:
+                return {"success": False, "error": "Arquivo inválido ou corrompido (não é um cofre AegisCore válido)."}
+
+            os.makedirs(os.path.dirname(os.path.abspath(vault_core.VAULT_FILE)), exist_ok=True)
+            if os.path.exists(vault_core.VAULT_FILE):
+                try:
+                    import shutil
+                    shutil.copy2(vault_core.VAULT_FILE, f"{vault_core.VAULT_FILE}.pre-restore.bak")
+                except Exception:
+                    pass
+
+            temp_path = f"{vault_core.VAULT_FILE}.restore.tmp"
+            with open(temp_path, "wb") as dst:
+                dst.write(data)
+                dst.flush()
+                os.fsync(dst.fileno())
+            os.replace(temp_path, vault_core.VAULT_FILE)
+
+            # Bloqueia sessão atual para exigir a senha mestra do cofre restaurado
+            self.lock_vault()
+            return {"success": True}
+        except Exception as e:
+            return {"success": False, "error": f"Erro ao restaurar cofre: {str(e)}"}
+
     def get_app_version(self) -> dict:
         """Retorna a versão atual do AegisCore."""
         return {"version": updater.APP_VERSION}
