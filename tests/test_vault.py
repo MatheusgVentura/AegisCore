@@ -791,3 +791,44 @@ def test_v220_sort_by_settings_persistence(tmp_path):
 
     after_invalid = vault_core.salvar_configuracoes({"sort_by": "bogus"}, settings_path=settings_path)
     assert after_invalid["sort_by"] == "name_asc"
+
+
+def test_v221_auto_backup_mirror_and_restore(tmp_path):
+    backup_dir = tmp_path / "GoogleDriveBackup"
+    backup_dir.mkdir(parents=True, exist_ok=True)
+
+    api = VaultApi()
+    assert api.create_vault("MestraBackup!@#")["success"] is True
+
+    # Configura pasta de backup automático
+    vault_core.salvar_configuracoes({"auto_backup_dir": str(backup_dir)})
+
+    # Ao salvar credencial, espelhamento automático deve criar AegisCore-vault.enc na pasta
+    res = api.save_entry({"servico": "Google", "usuario": "me@gmail.com", "senha": "StrongPassword!123"})
+    assert res["success"] is True
+
+    mirrored_file = backup_dir / "AegisCore-vault.enc"
+    assert mirrored_file.exists()
+
+    # Verifica que o arquivo espelhado abre com a mesma senha mestra e tem a credencial
+    cofre_mirror, _, _ = vault_core.carregar_cofre("MestraBackup!@#", vault_path=str(mirrored_file))
+    assert len(cofre_mirror) == 1
+    assert cofre_mirror[0]["servico"] == "Google"
+
+    # Testa restauração via VaultApi.restore_vault_from_file()
+    fake_win = MagicMock()
+    fake_win.create_file_dialog.return_value = (str(mirrored_file),)
+    api.set_window(fake_win)
+    os.remove(vault_core.VAULT_FILE)
+    assert not os.path.exists(vault_core.VAULT_FILE)
+
+    res_restore = api.restore_vault_from_file()
+    assert res_restore["success"] is True
+    assert os.path.exists(vault_core.VAULT_FILE)
+    assert api.is_vault_unlocked() is False
+
+    # Desbloqueia o cofre restaurado e confirma dados intactos
+    res_unlock = api.unlock_vault("MestraBackup!@#")
+    assert res_unlock["success"] is True
+    assert len(res_unlock["entries"]) == 1
+    assert res_unlock["entries"][0]["servico"] == "Google"

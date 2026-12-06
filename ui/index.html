@@ -18,7 +18,7 @@
         <img src="logo.png" class="aegis-logo-img" alt="AegisCore">
         <div class="aegis-brand-text">
           <div class="aegis-title">AegisCore</div>
-          <div class="aegis-subtitle" id="sidebar-app-version">Vault Engine • v2.2.0</div>
+          <div class="aegis-subtitle" id="sidebar-app-version">Vault Engine • v2.2.1</div>
         </div>
       </div>
 
@@ -185,6 +185,9 @@
 
           <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; padding: 11px;" id="btn-submit-setup">
             Criar Cofre Seguro
+          </button>
+          <button type="button" class="btn-secondary" style="width: 100%; justify-content: center; padding: 9px; margin-top: 10px;" id="btn-restore-vault-setup">
+            Já tenho um backup (vault.enc) — Restaurar cofre
           </button>
         </form>
         <div class="auth-error-box" id="setup-error"></div>
@@ -682,10 +685,44 @@
         </div>
 
         <div id="import-status" style="margin-top: 14px; display: none;" class="auth-error-box"></div>
+
+        <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px; margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+          <div>
+            <div style="font-size: 12.5px; font-weight: 600; color: var(--gold-sand);">Restaurar Cofre Criptografado (.enc)</div>
+            <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Substitui o cofre atual por um backup <code>vault.enc</code> salvo no Google Drive ou pendrive.</div>
+          </div>
+          <button type="button" class="btn-secondary" id="btn-restore-vault-io" style="flex-shrink: 0;">Restaurar .enc</button>
+        </div>
       </div>
 
       <!-- Seção Exportar -->
       <div id="io-section-export" style="display: none;">
+        <!-- Card: Backup Automático Criptografado (Google Drive / OneDrive) -->
+        <div style="background: linear-gradient(135deg, rgba(196, 155, 89, 0.12), rgba(15, 13, 9, 0.92)); border: 1px solid rgba(196, 155, 89, 0.35); border-radius: 8px; padding: 16px; margin-bottom: 14px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 6px;">
+            <div style="font-size: 13px; font-weight: 700; color: var(--gold-light);">Backup Automático Criptografado (Google Drive / OneDrive)</div>
+            <span class="badge-tag" id="auto-backup-status-badge">Desativado</span>
+          </div>
+          <div style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.45; margin-bottom: 10px;">
+            Espelha automaticamente seu <strong>vault.enc criptografado</strong> toda vez que você salvar ou editar uma senha. Se formatar o PC, basta restaurar esse arquivo!
+          </div>
+          <div id="auto-backup-path-box" style="font-family: var(--font-mono); font-size: 11px; color: var(--gold-sand); background: rgba(0,0,0,0.35); border: 1px solid var(--border-subtle); border-radius: 6px; padding: 8px 10px; margin-bottom: 10px; word-break: break-all;">
+            Nenhuma pasta selecionada.
+          </div>
+          <div id="auto-backup-last-label" style="font-size: 11px; color: var(--text-muted); margin-bottom: 12px;"></div>
+          <div style="display: flex; flex-wrap: wrap; gap: 8px;">
+            <button type="button" class="btn-primary" id="btn-select-auto-backup" style="flex: 1; justify-content: center;">
+              Escolher Pasta (Google Drive / OneDrive)
+            </button>
+            <button type="button" class="btn-secondary" id="btn-run-auto-backup-now" style="display: none;">
+              Salvar Agora
+            </button>
+            <button type="button" class="btn-ghost" id="btn-clear-auto-backup" style="display: none; color: var(--accent-red);">
+              Desativar
+            </button>
+          </div>
+        </div>
+
         <div class="io-warning-banner" style="display: flex; align-items: center; gap: 8px;">
           <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink: 0;"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
           <div><strong>Atenção de Segurança:</strong> A exportação em CSV gera um arquivo descriptografado em texto plano. Guarde-o em local seguro ou pendrive cifrado.</div>
@@ -897,7 +934,7 @@
           <div class="form-field">
             <label class="field-label settings-label-row">
               <span>Atualizações do AegisCore</span>
-              <span class="badge-tag" id="settings-version-tag">v2.2.0</span>
+              <span class="badge-tag" id="settings-version-tag">v2.2.1</span>
             </label>
             <label class="checkbox-label" style="margin-top: 6px;">
               <input type="checkbox" id="setting-auto-check-updates" checked>
