@@ -1,6 +1,6 @@
 """
 AegisCore — Script de Empacotamento da Extensão de Navegador (Manifest V3)
-Gera o arquivo dist/AegisCore-Companion-Extension-v2.2.1.zip para distribuição.
+Gera o arquivo dist/AegisCore-Companion-Extension-v2.2.2.zip para distribuição.
 """
 
 import os
@@ -9,7 +9,7 @@ import zipfile
 ROOT_DIR = os.path.dirname(os.path.abspath(__file__))
 EXTENSION_DIR = os.path.join(ROOT_DIR, "extension")
 DIST_DIR = os.path.join(ROOT_DIR, "dist")
-ZIP_NAME = "AegisCore-Companion-Extension-v2.2.1.zip"
+ZIP_NAME = "AegisCore-Companion-Extension-v2.2.2.zip"
 TARGET_ZIP = os.path.join(DIST_DIR, ZIP_NAME)
 
 

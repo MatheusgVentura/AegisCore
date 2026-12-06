@@ -2,7 +2,7 @@
 ; Gera o instalador executavel oficial do Windows (estilo KeePassXC / VS Code)
 
 #define MyAppName "AegisCore"
-#define MyAppVersion "2.2.1"
+#define MyAppVersion "2.2.2"
 #define MyAppPublisher "Matheus Ventura"
 #define MyAppURL "https://github.com/MatheusgVentura/AegisCore"
 #define MyAppExeName "AegisCore.exe"
@@ -15,7 +15,10 @@ AppPublisher={#MyAppPublisher}
 AppPublisherURL={#MyAppURL}
 AppSupportURL={#MyAppURL}
 AppUpdatesURL={#MyAppURL}
-DefaultDirName={autopf}\{#MyAppName}
+PrivilegesRequired=lowest
+DefaultDirName={localappdata}\Programs\{#MyAppName}
+CloseApplications=force
+RestartApplications=yes
 DisableProgramGroupPage=yes
 LicenseFile=LICENSE
 OutputDir=dist
