@@ -3476,15 +3476,17 @@ aside#app-sidebar.collapsed .sidebar-ecosystem-bar {
   }
 }
 
-/* Ícones vetoriais de serviços 100% offline */
-.service-svg-icon {
-  width: 21px;
-  height: 21px;
-  display: block;
-  flex-shrink: 0;
+/* Oculta monograma suavemente quando o favicon oficial do site carrega */
+.service-badge.has-logo .service-initials {
+  opacity: 0;
 }
 
-.drawer-badge .service-svg-icon {
-  width: 25px;
-  height: 25px;
+.row-col-service .service-badge .service-logo {
+  width: 20px;
+  height: 20px;
+}
+
+.drawer-badge .service-logo {
+  width: 28px;
+  height: 28px;
 }
