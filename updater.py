@@ -15,7 +15,7 @@ import urllib.error
 import urllib.request
 from typing import Callable
 
-APP_VERSION = "2.2.2"
+APP_VERSION = "3.0.0"
 GITHUB_REPO = "MatheusgVentura/AegisCore"
 GITHUB_LATEST_API = f"https://api.github.com/repos/{GITHUB_REPO}/releases/latest"
 

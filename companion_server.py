@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 import vault_core
 
-VERSION = "2.2.2"
+VERSION = "3.0.0"
 
 
 class CompanionRequestHandler(BaseHTTPRequestHandler):

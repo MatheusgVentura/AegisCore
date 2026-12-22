@@ -5,12 +5,15 @@ let state = {
   categoryFilter: 'all',
   folderFilter: null,
   sortBy: 'manual',
-  viewMode: 'grid',
+  viewMode: 'list',
   selectedEntryId: null,
   drawerPassVisible: false,
+  drawerNoteVisible: false,
   drawerHistoryOpen: false,
   drawerRevealedFields: {},
   drawerRevealedHistory: {},
+  sidebarCollapsed: false,
+  toastUndoCallback: null,
   clipboardTimer: null,
   pendingDeleteId: null,
   pendingDeleteMode: 'trash',
@@ -24,7 +27,7 @@ let state = {
     minimize_to_tray: true,
     autotype_press_enter: true,
     autotype_delay_ms: 500,
-    view_mode: 'grid',
+    view_mode: 'list',
     fetch_favicons: false,
     auto_check_updates: true,
     sort_by: 'manual',
@@ -73,13 +76,16 @@ async function initApp() {
   if (!status) return;
 
   const panelUnlock = document.getElementById('panel-unlock');
+  const panelUnlockWrap = document.getElementById('panel-unlock-wrap');
   const panelSetup = document.getElementById('panel-setup');
 
   if (status.exists) {
+    if (panelUnlockWrap) panelUnlockWrap.style.display = 'flex';
     panelUnlock.style.display = 'block';
     panelSetup.style.display = 'none';
     document.getElementById('input-unlock-pass').focus();
   } else {
+    if (panelUnlockWrap) panelUnlockWrap.style.display = 'none';
     panelUnlock.style.display = 'none';
     panelSetup.style.display = 'block';
     document.getElementById('input-setup-pass').focus();
@@ -499,7 +505,7 @@ function setupEventListeners() {
   if (btnRejectPair) btnRejectPair.addEventListener('click', rejectCompanionPair);
 
   // Fechamento de modais ao clicar no backdrop (fora da janela modal)
-  ['modal-entry', 'modal-gen', 'modal-delete', 'modal-io', 'modal-settings', 'modal-companion-pair', 'modal-update'].forEach((id) => {
+  ['modal-entry', 'modal-gen', 'modal-delete', 'modal-io', 'modal-settings', 'modal-companion-pair', 'modal-update', 'modal-shortcuts'].forEach((id) => {
     const backdrop = document.getElementById(id);
     if (backdrop) {
       backdrop.addEventListener('click', (e) => {
@@ -510,6 +516,110 @@ function setupEventListeners() {
           if (id === 'modal-companion-pair') state.pendingCompanionCode = null;
         }
       });
+    }
+  });
+
+  // v3.0.0 — Sidebar recolhível (Ctrl+B), Status Bar, Atalhos (?), Restore Unlock & Limpar Filtros
+  const btnToggleSidebar = document.getElementById('btn-toggle-sidebar');
+  if (btnToggleSidebar) {
+    btnToggleSidebar.addEventListener('click', toggleSidebarCollapsed);
+  }
+
+  const btnRestoreUnlock = document.getElementById('btn-restore-vault-unlock');
+  if (btnRestoreUnlock) {
+    btnRestoreUnlock.addEventListener('click', handleRestoreVaultFile);
+  }
+
+  const btnClearFilters = document.getElementById('btn-empty-clear-filters');
+  if (btnClearFilters) {
+    btnClearFilters.addEventListener('click', () => {
+      state.filter = '';
+      state.folderFilter = null;
+      const searchEl = document.getElementById('input-search');
+      if (searchEl) searchEl.value = '';
+      setCategory('all');
+    });
+  }
+
+  const ecoExt = document.getElementById('eco-status-ext');
+  if (ecoExt) ecoExt.addEventListener('click', () => openSettingsModal('browser'));
+
+  const ecoBkp = document.getElementById('eco-status-backup');
+  if (ecoBkp) {
+    ecoBkp.addEventListener('click', () => {
+      openIoModal();
+      switchIoTab('export');
+    });
+  }
+
+  const btnOpenShortcuts = document.getElementById('btn-open-shortcuts');
+  if (btnOpenShortcuts) {
+    btnOpenShortcuts.addEventListener('click', () => {
+      const m = document.getElementById('modal-shortcuts');
+      if (m) m.classList.add('active');
+    });
+  }
+
+  const btnCloseShortcuts = document.getElementById('btn-close-shortcuts-modal');
+  if (btnCloseShortcuts) {
+    btnCloseShortcuts.addEventListener('click', () => {
+      const m = document.getElementById('modal-shortcuts');
+      if (m) m.classList.remove('active');
+    });
+  }
+
+  const btnHealthRefresh = document.getElementById('btn-health-refresh');
+  if (btnHealthRefresh) {
+    btnHealthRefresh.addEventListener('click', async () => {
+      await updateHealthHud();
+      triggerToast('Auditoria do cofre atualizada', 2);
+    });
+  }
+
+  const btnHealthPrimaryFix = document.getElementById('btn-health-primary-fix');
+  if (btnHealthPrimaryFix) {
+    btnHealthPrimaryFix.addEventListener('click', () => {
+      if (state.healthData?.fracas_count > 0) {
+        filterByHealthIssue('weak');
+      } else if (state.healthData?.reutilizadas_count > 0) {
+        filterByHealthIssue('reused');
+      } else {
+        filterByHealthIssue('sem_totp');
+      }
+    });
+  }
+
+  const btnToastUndo = document.getElementById('toast-undo-btn');
+  if (btnToastUndo) {
+    btnToastUndo.addEventListener('click', () => {
+      if (typeof state.toastUndoCallback === 'function') {
+        const cb = state.toastUndoCallback;
+        state.toastUndoCallback = null;
+        btnToastUndo.style.display = 'none';
+        cb();
+      }
+    });
+  }
+
+  // Atalhos globais v3.0 (Ctrl+B, Ctrl+L, ?, Esc para shortcuts)
+  document.addEventListener('keydown', (e) => {
+    const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+    const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select';
+    const dashVisible = document.getElementById('dashboard-wrapper')?.style.display !== 'none';
+    if (!dashVisible) return;
+
+    if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'b') {
+      e.preventDefault();
+      toggleSidebarCollapsed();
+    } else if ((e.ctrlKey || e.metaKey) && e.key.toLowerCase() === 'l' && !isTyping) {
+      e.preventDefault();
+      handleLock(false);
+    } else if (e.key === '?' && !isTyping && !e.ctrlKey && !e.metaKey) {
+      const m = document.getElementById('modal-shortcuts');
+      if (m) m.classList.toggle('active');
+    } else if (e.key === 'Escape') {
+      const m = document.getElementById('modal-shortcuts');
+      if (m && m.classList.contains('active')) m.classList.remove('active');
     }
   });
 
@@ -608,6 +718,8 @@ async function handleLock(isAutoLock = false) {
   document.getElementById('dashboard-wrapper').style.display = 'none';
   document.getElementById('app-sidebar').style.display = 'none';
   document.getElementById('auth-view').style.display = 'flex';
+  const panelUnlockWrap = document.getElementById('panel-unlock-wrap');
+  if (panelUnlockWrap) panelUnlockWrap.style.display = 'flex';
   document.getElementById('panel-unlock').style.display = 'block';
   document.getElementById('panel-setup').style.display = 'none';
   document.getElementById('input-unlock-pass').value = '';
@@ -1108,7 +1220,22 @@ function renderCards() {
   const trashBadge = document.getElementById('nav-count-trash');
   if (trashBadge) trashBadge.innerText = trashCount;
 
+  // Atualiza contadores das pílulas de auditoria (v3.0)
+  const pillAll = document.getElementById('pill-count-all');
+  if (pillAll) pillAll.innerText = totalCount;
+  const pillWeak = document.getElementById('pill-count-weak');
+  if (pillWeak) pillWeak.innerText = state.healthData?.fracas_count ?? 0;
+  const pillReused = document.getElementById('pill-count-reused');
+  if (pillReused) pillReused.innerText = state.healthData?.reutilizadas_count ?? 0;
+  const pillSemTotp = document.getElementById('pill-count-sem-totp');
+  if (pillSemTotp) pillSemTotp.innerText = activeEntries.filter((i) => !i.totp_secret).length;
+
   renderSidebarFolders(activeEntries);
+
+  const listHeader = document.getElementById('list-table-header');
+  if (listHeader) {
+    listHeader.style.display = state.viewMode === 'list' && filtered.length > 0 ? 'grid' : 'none';
+  }
 
   if (counterEl) {
     if (isTrashView) {
@@ -1121,6 +1248,29 @@ function renderCards() {
   }
 
   if (filtered.length === 0) {
+    const emptyTitle = document.getElementById('empty-state-title');
+    const emptyDesc = document.getElementById('empty-state-desc');
+    const btnClear = document.getElementById('btn-empty-clear-filters');
+    const btnAddEmpty = document.getElementById('btn-empty-add');
+    const hasFilterActive = Boolean(state.filter || state.folderFilter || state.categoryFilter !== 'all');
+
+    if (isTrashView) {
+      if (emptyTitle) emptyTitle.innerText = 'A Lixeira está vazia';
+      if (emptyDesc) emptyDesc.innerText = 'Credenciais movidas para a Lixeira aparecem aqui e podem ser restauradas quando você precisar.';
+      if (btnClear) btnClear.style.display = 'none';
+      if (btnAddEmpty) btnAddEmpty.style.display = 'none';
+    } else if (hasFilterActive && totalCount > 0) {
+      if (emptyTitle) emptyTitle.innerText = 'Nenhuma credencial corresponde aos filtros';
+      if (emptyDesc) emptyDesc.innerText = 'Tente ajustar sua busca ou limpe os filtros ativos para visualizar todo o cofre.';
+      if (btnClear) btnClear.style.display = 'inline-flex';
+      if (btnAddEmpty) btnAddEmpty.style.display = 'none';
+    } else {
+      if (emptyTitle) emptyTitle.innerText = 'Nenhuma credencial encontrada';
+      if (emptyDesc) emptyDesc.innerText = 'Adicione sua primeira credencial ao AegisCore para mantê-la protegida localmente.';
+      if (btnClear) btnClear.style.display = 'none';
+      if (btnAddEmpty) btnAddEmpty.style.display = 'inline-flex';
+    }
+
     emptyState.style.display = 'flex';
     return;
   }
@@ -1148,19 +1298,23 @@ function renderCards() {
     const logoUrl = getServiceLogoUrl(entry.servico);
     const monogramBg = getServiceMonogramStyle(entry.servico);
     const siteUrl = getServiceUrl(entry);
+    const cleanDomain = extractCleanDomain(entry.url || siteUrl);
     const isFav = Boolean(entry.favorito);
     const strength = estimatePasswordStrength(entry.senha, entry.id);
+    const isAlertStrength = strength.cls === 'weak' || strength.cls === 'moderate';
     const totpCodeRaw = state.totpTokens[entry.id]?.code || '';
     const totpFormatted = totpCodeRaw
       ? (totpCodeRaw.length === 6 ? `${totpCodeRaw.slice(0, 3)} ${totpCodeRaw.slice(3)}` : totpCodeRaw)
       : '--- ---';
     const categoria = (entry.categoria || 'Geral').trim() || 'Geral';
     const tags = Array.isArray(entry.tags) ? entry.tags : [];
-    const showTagsRow = categoria !== 'Geral' || tags.length > 0;
+    const subtitleText = isTrashView
+      ? `Excluído em ${entry.deleted_at}`
+      : (cleanDomain || categoria);
+    const showTagsRow = tags.length > 0;
     const tagsRowHtml = showTagsRow
       ? `<div class="card-tags-row">
-          ${categoria !== 'Geral' ? `<span class="folder-chip">${escapeHtml(categoria)}</span>` : ''}
-          ${tags.slice(0, 4).map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`).join('')}
+          ${tags.slice(0, 3).map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`).join('')}
         </div>`
       : '';
 
@@ -1173,7 +1327,7 @@ function renderCards() {
           </div>
           <div class="service-info">
             <div class="service-name" title="${escapeHtml(entry.servico)}">${escapeHtml(entry.servico)}</div>
-            <div class="service-sub">${isTrashView ? `Excluído em ${escapeHtml(entry.deleted_at)}` : escapeHtml(categoria)}</div>
+            <div class="service-sub">${escapeHtml(subtitleText)}</div>
           </div>
         </div>
 
@@ -1182,9 +1336,14 @@ function renderCards() {
         </div>
 
         <div class="row-col-meta">
-          <span class="strength-pill ${strength.cls}" title="Entropia estimada: ${strength.bits} bits">
-            <span class="strength-dot"></span>${strength.label}
-          </span>
+          <span class="folder-chip">${escapeHtml(categoria)}</span>
+          ${
+            isAlertStrength
+              ? `<span class="strength-pill ${strength.cls}" title="Entropia estimada: ${strength.bits} bits">
+                  <span class="strength-dot"></span>${strength.label}
+                </span>`
+              : ''
+          }
           ${
             !isTrashView && entry.totp_secret
               ? `<button type="button" class="row-totp-chip" title="Copiar código 2FA" onclick="copyTotp('${entry.id}', event)">
@@ -1198,12 +1357,11 @@ function renderCards() {
         <div class="row-col-actions">
           ${
             isTrashView
-              ? `<button type="button" class="btn-primary row-btn-copy" onclick="restoreEntry('${entry.id}', event)">Restaurar</button>
+              ? `<button type="button" class="btn-copy-primary" onclick="restoreEntry('${entry.id}', event)">Restaurar</button>
                  <button type="button" class="btn-danger-ghost" title="Excluir permanentemente" onclick="promptDelete('${entry.id}', null, event)">
                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                  </button>`
-              : `<button type="button" class="btn-primary row-btn-copy" onclick="copyPassword('${entry.id}', event)">Senha</button>
-                 <button type="button" class="btn-secondary row-btn-copy" onclick="copyUser('${entry.id}', event)">Usuário</button>
+              : `<button type="button" class="btn-copy-primary" onclick="copyPassword('${entry.id}', event)">Copiar</button>
                  <button type="button" class="btn-icon-btn" title="Auto-Type (Ctrl+Alt+V)" onclick="triggerAutoType('${entry.id}', event)">
                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
                  </button>
@@ -1213,10 +1371,6 @@ function renderCards() {
                    </svg>
                  </button>`
           }
-        </div>
-
-        <div class="card-strength-bar">
-          <div class="card-strength-fill" style="width: ${strength.percent}%; background: ${strength.color};"></div>
         </div>
       `;
     } else {
@@ -1230,19 +1384,23 @@ function renderCards() {
               </div>
               <div class="service-info">
                 <div class="service-name" title="${escapeHtml(entry.servico)}">${escapeHtml(entry.servico)}</div>
-                <div class="service-sub">${isTrashView ? `Excluído em ${escapeHtml(entry.deleted_at)}` : (entry.criado_em ? entry.criado_em : 'Protegido')}</div>
+                <div class="service-sub">${escapeHtml(subtitleText)}</div>
               </div>
             </div>
             <div class="card-header-actions">
               ${
-                !isTrashView && siteUrl
-                  ? `<button type="button" class="btn-launch-site" title="Abrir site no navegador (${escapeAttr(siteUrl)})" onclick="openServiceUrl('${entry.id}', event)">
-                      <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                        <path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/>
-                        <polyline points="15 3 21 3 21 9"/>
-                        <line x1="10" y1="14" x2="21" y2="3"/>
-                      </svg>
-                    </button>`
+                isAlertStrength
+                  ? `<span class="strength-pill ${strength.cls}" title="Entropia estimada: ${strength.bits} bits">
+                      <span class="strength-dot"></span>${strength.label}
+                    </span>`
+                  : ''
+              }
+              ${
+                !isTrashView && entry.notas
+                  ? `<span class="card-note-indicator" title="Contém nota protegida — clique para ver no Inspector">
+                      <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                      Nota
+                    </span>`
                   : ''
               }
               ${
@@ -1254,9 +1412,6 @@ function renderCards() {
                     </button>`
                   : ''
               }
-              <span class="strength-pill ${strength.cls}" title="Entropia estimada: ${strength.bits} bits">
-                <span class="strength-dot"></span>${strength.label}
-              </span>
             </div>
           </div>
 
@@ -1267,18 +1422,7 @@ function renderCards() {
               <svg class="data-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
               <span class="data-row-text">${escapeHtml(entry.usuario || 'Não informado')}</span>
             </div>
-
-            <div class="card-data-row">
-              <svg class="data-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
-              <span class="data-row-text mono" id="pass-val-${entry.id}">••••••••••••</span>
-            </div>
           </div>
-
-          ${
-            entry.notas
-              ? `<div class="card-notes" title="${escapeHtml(entry.notas)}">${escapeHtml(entry.notas)}</div>`
-              : ''
-          }
 
           ${
             !isTrashView && entry.totp_secret
@@ -1300,7 +1444,7 @@ function renderCards() {
           ${
             isTrashView
               ? `<div class="card-action-btns-left">
-                  <button class="btn-primary" onclick="restoreEntry('${entry.id}', event)">Restaurar</button>
+                  <button class="btn-copy-primary" onclick="restoreEntry('${entry.id}', event)">Restaurar</button>
                 </div>
                 <div class="card-action-btns-right">
                   <button class="btn-danger-ghost" title="Excluir permanentemente" onclick="promptDelete('${entry.id}', null, event)">
@@ -1308,21 +1452,25 @@ function renderCards() {
                   </button>
                 </div>`
               : `<div class="card-action-btns-left">
-                  <button class="btn-primary" onclick="copyPassword('${entry.id}', event)">
+                  <button class="btn-copy-primary" onclick="copyPassword('${entry.id}', event)">
                     Copiar Senha
                   </button>
                   <button class="btn-secondary" onclick="copyUser('${entry.id}', event)">
                     Usuário
                   </button>
-                  <button class="btn-icon-btn" title="Mostrar/Ocultar" onclick="toggleCardPassword('${entry.id}', null, event)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-                  </button>
-                  <button class="btn-icon-btn" title="Auto-Type (Digitar Credenciais no Aplicativo ou Navegador Anterior)" onclick="triggerAutoType('${entry.id}', event)">
-                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="6" y1="12" x2="6" y2="12"/><line x1="10" y1="12" x2="10" y2="12"/><line x1="14" y1="12" x2="14" y2="12"/><line x1="18" y1="12" x2="18" y2="12"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
-                  </button>
                 </div>
 
-                <div class="card-action-btns-right">
+                <div class="card-action-btns-right card-secondary-reveal">
+                  ${
+                    siteUrl
+                      ? `<button type="button" class="btn-icon-btn" title="Abrir site (${escapeAttr(siteUrl)})" onclick="openServiceUrl('${entry.id}', event)">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
+                        </button>`
+                      : ''
+                  }
+                  <button class="btn-icon-btn" title="Auto-Type (Ctrl+Alt+V)" onclick="triggerAutoType('${entry.id}', event)">
+                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+                  </button>
                   <button class="btn-icon-btn" title="Editar" onclick="editEntry('${entry.id}', event)">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   </button>
@@ -1333,9 +1481,11 @@ function renderCards() {
           }
         </div>
 
-        <div class="card-strength-bar">
-          <div class="card-strength-fill" style="width: ${strength.percent}%; background: ${strength.color};"></div>
-        </div>
+        ${
+          isAlertStrength
+            ? `<div class="card-strength-bar"><div class="card-strength-fill" style="width: 100%; background: ${strength.color};"></div></div>`
+            : ''
+        }
       `;
     }
 
@@ -1524,15 +1674,21 @@ window.openServiceUrl = async function (idOrUrl, event) {
   triggerToast('Abrindo site no navegador', 2);
 };
 
-// Toast AegisCore com Barra de Progresso Animada
-function triggerToast(msg, durationSec) {
+// Toast AegisCore com Barra de Progresso Animada e Ação Desfazer (H3)
+function triggerToast(msg, durationSec, undoAction = null) {
   const toast = document.getElementById('clipboard-toast');
   const msgEl = document.getElementById('toast-message');
   const timerEl = document.getElementById('toast-timer');
   const progressBar = document.getElementById('toast-progress-bar');
+  const undoBtn = document.getElementById('toast-undo-btn');
 
   const totalMs = Math.max(1, Number(durationSec) || 3) * 1000;
   const startTime = Date.now();
+
+  state.toastUndoCallback = typeof undoAction === 'function' ? undoAction : null;
+  if (undoBtn) {
+    undoBtn.style.display = state.toastUndoCallback ? 'inline-flex' : 'none';
+  }
 
   msgEl.innerText = msg;
   timerEl.innerText = `${Math.ceil(totalMs / 1000)}s`;
@@ -1560,6 +1716,8 @@ function triggerToast(msg, durationSec) {
     if (remainingMs <= 0) {
       clearInterval(state.clipboardTimer);
       state.clipboardTimer = null;
+      state.toastUndoCallback = null;
+      if (undoBtn) undoBtn.style.display = 'none';
       toast.classList.remove('show');
     }
   }, 100);
@@ -1798,10 +1956,11 @@ async function handleConfirmDelete() {
     if (state.selectedEntryId === targetId) closeDetailDrawer();
     renderCards();
     updateHealthHud();
-    triggerToast(
-      state.pendingDeleteMode === 'permanent' ? 'Credencial excluída permanentemente' : 'Movida para a Lixeira',
-      3
-    );
+    if (state.pendingDeleteMode === 'permanent') {
+      triggerToast('Credencial excluída permanentemente', 3);
+    } else {
+      triggerToast('Movida para a Lixeira', 6, () => restoreEntry(targetId));
+    }
   }
 }
 
@@ -2094,20 +2253,27 @@ async function updateHealthHud() {
     if (!health) return;
     state.healthData = health;
 
-    const color = health.cor_status || health.cor_blindagem || '#10b981';
+    const score = Number(health.score || 0);
+    const semanticColor = score >= 80 ? '#22c55e' : (score >= 50 ? '#f59e0b' : '#ef4444');
+    const badgeCls = score >= 80 ? 'status-good' : (score >= 50 ? 'status-warn' : 'status-danger');
 
-    // Atualiza badge na barra lateral
+    // Atualiza badge na barra lateral com cor semântica real (H1)
     if (badge) {
-      badge.innerText = `${health.score}%`;
-      badge.style.color = color;
-      badge.style.borderColor = `${color}66`;
+      badge.innerText = `${score}%`;
+      badge.classList.remove('status-good', 'status-warn', 'status-danger');
+      badge.classList.add(badgeCls);
+      badge.style.color = '';
+      badge.style.borderColor = '';
     }
 
     // Placar circular
-    if (scoreVal) scoreVal.innerText = health.score;
+    if (scoreVal) {
+      scoreVal.innerText = score;
+      scoreVal.style.color = semanticColor;
+    }
     if (circleBg) {
-      circleBg.style.borderColor = color;
-      circleBg.style.boxShadow = `0 0 20px ${color}44`;
+      circleBg.style.borderColor = semanticColor;
+      circleBg.style.boxShadow = `0 0 22px ${semanticColor}38`;
     }
 
     // Título de status e descrição executiva
@@ -2118,12 +2284,84 @@ async function updateHealthHud() {
       scoreDesc.innerText = health.resumo || 'Avaliação criptográfica com base em entropia, reuso de senhas e adoção de 2FA.';
     }
 
-    // Métricas com denominadores claros (ex: 0 / 8, 7 / 8)
-    const total = health.total || state.entries.length || 0;
+    // Botão CTA principal no Hero Card de Saúde
+    const primaryFixBtn = document.getElementById('btn-health-primary-fix');
+    if (primaryFixBtn) {
+      if (health.fracas_count > 0) {
+        primaryFixBtn.style.display = 'inline-flex';
+        primaryFixBtn.innerText = `Corrigir ${health.fracas_count === 1 ? 'Vulnerável' : `${health.fracas_count} Vulneráveis`}`;
+      } else if (health.reutilizadas_count > 0) {
+        primaryFixBtn.style.display = 'inline-flex';
+        primaryFixBtn.innerText = 'Corrigir Reutilizadas';
+      } else if (health.sem_totp_count > 0) {
+        primaryFixBtn.style.display = 'inline-flex';
+        primaryFixBtn.innerText = 'Configurar 2FA';
+      } else {
+        primaryFixBtn.style.display = 'none';
+      }
+    }
+
+    // Card de Entropia Média (H2 — tradução prática de bits)
+    const activeEntries = (state.entries || []).filter((e) => !e.deleted_at);
+    const total = health.total || activeEntries.length || 0;
+    const avgBitsEl = document.getElementById('health-avg-entropy-val');
+    const entCaptionEl = document.getElementById('health-entropy-caption');
+    const segStrong = document.getElementById('health-seg-strong');
+    const segMod = document.getElementById('health-seg-mod');
+    const segWeak = document.getElementById('health-seg-weak');
+
+    if (activeEntries.length > 0) {
+      let sumBits = 0;
+      let strongC = 0;
+      let modC = 0;
+      let weakC = 0;
+      activeEntries.forEach((entry) => {
+        const s = estimatePasswordStrength(entry.senha, entry.id);
+        sumBits += s.bits;
+        if (s.cls === 'weak') weakC += 1;
+        else if (s.cls === 'moderate') modC += 1;
+        else strongC += 1;
+      });
+      const avgBits = Math.round(sumBits / activeEntries.length);
+      if (avgBitsEl) avgBitsEl.innerText = avgBits;
+      if (segStrong) segStrong.style.width = `${(strongC / activeEntries.length) * 100}%`;
+      if (segMod) segMod.style.width = `${(modC / activeEntries.length) * 100}%`;
+      if (segWeak) segWeak.style.width = `${(weakC / activeEntries.length) * 100}%`;
+      if (entCaptionEl) {
+        entCaptionEl.innerText =
+          avgBits >= 80
+            ? 'Resistência estimada: séculos contra força bruta offline.'
+            : avgBits >= 60
+              ? 'Resistência estimada: décadas contra ataques offline.'
+              : 'Entropia média baixa — fortaleça as senhas vulneráveis.';
+      }
+    }
+
+    // Métricas com denominadores claros e barras de progresso
+    const pct = (n) => (total > 0 ? Math.min(100, Math.round((n / total) * 100)) : 0);
     if (strongRatio) strongRatio.innerText = `${health.fortes_count} / ${total}`;
     if (totpRatio) totpRatio.innerText = `${health.com_totp_count} / ${total}`;
     if (weakRatio) weakRatio.innerText = `${health.fracas_count} / ${total}`;
     if (reusedRatio) reusedRatio.innerText = `${health.reutilizadas_count} / ${total}`;
+
+    const barStrong = document.getElementById('health-bar-strong');
+    if (barStrong) barStrong.style.width = `${pct(health.fortes_count)}%`;
+    const barTotp = document.getElementById('health-bar-totp');
+    if (barTotp) barTotp.style.width = `${pct(health.com_totp_count)}%`;
+    const barWeak = document.getElementById('health-bar-weak');
+    if (barWeak) barWeak.style.width = `${health.fracas_count > 0 ? Math.max(10, pct(health.fracas_count)) : 0}%`;
+    const barReused = document.getElementById('health-bar-reused');
+    if (barReused) barReused.style.width = `${health.reutilizadas_count > 0 ? Math.max(10, pct(health.reutilizadas_count)) : 0}%`;
+
+    // Atualiza contadores das pílulas de auditoria na barra de filtros
+    const pillWeak = document.getElementById('pill-count-weak');
+    if (pillWeak) pillWeak.innerText = health.fracas_count;
+    const pillReused = document.getElementById('pill-count-reused');
+    if (pillReused) pillReused.innerText = health.reutilizadas_count;
+    const pillSemTotp = document.getElementById('pill-count-sem-totp');
+    if (pillSemTotp) pillSemTotp.innerText = health.sem_totp_count;
+
+    updateEcosystemStatusDots();
 
     // Ações padronizadas
     if (actionsList) {
@@ -2709,8 +2947,10 @@ async function loadCompanionStatus() {
 function openDetailDrawer(entryId) {
   const entry = state.entries.find((e) => e.id === entryId);
   if (!entry) return;
+  const wasDifferent = state.selectedEntryId !== entryId;
   state.selectedEntryId = entryId;
   state.drawerPassVisible = false;
+  state.drawerNoteVisible = false;
   state.drawerHistoryOpen = false;
   state.drawerRevealedFields = {};
   state.drawerRevealedHistory = {};
@@ -2720,7 +2960,8 @@ function openDetailDrawer(entryId) {
     el.classList.toggle('selected', el.dataset.id === entryId);
   });
 
-  renderDetailDrawer();
+  renderDetailDrawer(wasDifferent);
+  document.body.classList.add('inspector-open');
   const backdrop = document.getElementById('detail-drawer-backdrop');
   if (backdrop) backdrop.classList.add('active');
 }
@@ -2728,15 +2969,22 @@ function openDetailDrawer(entryId) {
 function closeDetailDrawer() {
   state.selectedEntryId = null;
   state.drawerPassVisible = false;
+  state.drawerNoteVisible = false;
   state.drawerHistoryOpen = false;
   state.drawerRevealedFields = {};
   state.drawerRevealedHistory = {};
+  document.body.classList.remove('inspector-open');
   const backdrop = document.getElementById('detail-drawer-backdrop');
   if (backdrop) backdrop.classList.remove('active');
   document.querySelectorAll('.credential-card, .credential-row').forEach((el) => {
     el.classList.remove('selected');
   });
 }
+
+window.toggleDrawerNotes = function () {
+  state.drawerNoteVisible = !state.drawerNoteVisible;
+  renderDetailDrawer(false);
+};
 
 window.toggleDrawerPassword = function () {
   state.drawerPassVisible = !state.drawerPassVisible;
@@ -2777,11 +3025,18 @@ window.copyHistoryPassword = async function (idx) {
   triggerToast('Senha anterior copiada com segurança', timeout);
 };
 
-function renderDetailDrawer() {
+function renderDetailDrawer(animate = false) {
   const entry = state.entries.find((e) => e.id === state.selectedEntryId);
   if (!entry) {
     closeDetailDrawer();
     return;
+  }
+
+  const bodyForAnim = document.getElementById('drawer-body-content');
+  if (animate && bodyForAnim) {
+    bodyForAnim.classList.remove('drawer-animating');
+    void bodyForAnim.offsetWidth;
+    bodyForAnim.classList.add('drawer-animating');
   }
 
   const badgeEl = document.getElementById('drawer-service-badge');
@@ -2990,9 +3245,19 @@ function renderDetailDrawer() {
       entry.notas
         ? `<div class="drawer-field-card">
             <div class="drawer-field-top">
-              <span class="drawer-field-label">Notas & Observações</span>
+              <span class="drawer-field-label">Notas Seguras (Protegidas)</span>
+              <button type="button" class="btn-secondary" style="padding: 3px 9px; font-size: 10.5px;" onclick="toggleDrawerNotes()">
+                ${state.drawerNoteVisible ? 'Ocultar' : 'Revelar'}
+              </button>
             </div>
-            <div class="drawer-notes-content">${escapeHtml(entry.notas)}</div>
+            ${
+              state.drawerNoteVisible
+                ? `<div class="drawer-notes-content">${escapeHtml(entry.notas)}</div>`
+                : `<div class="drawer-notes-masked">
+                    ••••••••••••••••••••••••••••••••••
+                    <div class="drawer-notes-hint">Oculto contra shoulder surfing. Clique em Revelar para ler.</div>
+                  </div>`
+            }
           </div>`
         : ''
     }
@@ -3460,5 +3725,46 @@ async function handleInstallUpdate() {
       errBox.innerText = 'Falha inesperada durante a atualização.';
       errBox.style.display = 'block';
     }
+  }
+}
+
+
+/* ==========================================================================
+   AegisCore v3.0.0 — Helpers de Interface Desert Gold 3.0
+   ========================================================================== */
+
+function toggleSidebarCollapsed() {
+  state.sidebarCollapsed = !state.sidebarCollapsed;
+  const sidebar = document.getElementById('app-sidebar');
+  if (sidebar) {
+    sidebar.classList.toggle('collapsed', state.sidebarCollapsed);
+  }
+}
+
+function extractCleanDomain(urlStr) {
+  if (!urlStr || typeof urlStr !== 'string') return '';
+  const trimmed = urlStr.trim();
+  if (!trimmed) return '';
+  try {
+    const normalized = /^https?:\/\//i.test(trimmed) ? trimmed : `https://${trimmed}`;
+    const host = new URL(normalized).hostname || '';
+    return host.replace(/^www\./i, '');
+  } catch (e) {
+    return trimmed.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0];
+  }
+}
+
+function updateEcosystemStatusDots() {
+  const dotExt = document.getElementById('eco-dot-ext');
+  const dotBkp = document.getElementById('eco-dot-backup');
+  if (dotExt) {
+    const extEnabled = state.settings?.browser_integration_enabled !== false;
+    dotExt.classList.toggle('online', extEnabled);
+    dotExt.classList.toggle('warn', !extEnabled);
+  }
+  if (dotBkp) {
+    const hasBackup = Boolean(state.settings?.auto_backup_dir && String(state.settings.auto_backup_dir).trim());
+    dotBkp.classList.toggle('online', hasBackup);
+    dotBkp.classList.toggle('warn', !hasBackup);
   }
 }

@@ -131,7 +131,29 @@ Tornar o AegisCore escalável e à prova de erros no dia a dia com organização
 
 ---
 
+## 📦 Versão 3.0.0 — Redesign Desert Gold 3.0 & UX de Alta Precisão (Versão Atual)
+
+### 🎯 Objetivos
+Reconstruir a experiência visual e ergonômica do AegisCore com base nas **10 Heurísticas de Nielsen**, preservando 100% da paleta oficial Desert Gold (obsidiana quente + bronze imperial) e adicionando transições suaves em toda a interface.
+
+### 🧩 Funcionalidades Entregues
+1. **Modo Lista Compacta como Padrão + Inspector Lateral Docked com Transição Suave**
+   - Lista de alta densidade alinhada por colunas (Serviço, Usuário, Pasta & Status, Ações) com alternância 1-clique para Grade uniforme.
+   - Em telas largas (`>= 1200px`), o Vault Inspector entra deslizando suavemente ao lado do cofre sem escurecer ou bloquear a lista; em telas menores, mantém o modo Drawer com animação fluida.
+2. **Cards Uniformes & Fim da Fadiga de Dourado**
+   - Em repouso, `Copiar Senha` usa bronze fosco translúcido; apenas o card sob o cursor/selecionado e o CTA `+ Nova credencial` brilham em ouro sólido.
+   - Títulos sem truncamento, domínio limpo no subtítulo e alertas visuais apenas para senhas vulneráveis/moderadas.
+3. **Proteção de Notas Seguras & Zero Duplicação de Filtros**
+   - Notas nunca são expostas na grade (apenas micro-badge `Nota`) e ficam mascaradas por padrão no Inspector com botão `Revelar` contra *shoulder surfing*.
+   - Barra superior enxuta apenas com chips de auditoria (`Todos`, `Vulneráveis`, `Reutilizadas`, `Sem 2FA`) sem repetir a navegação da sidebar.
+4. **Sidebar Recolhível (`Ctrl+B`), Status do Ecossistema, Atalhos (`?`) & Toast com "Desfazer"**
+   - Cor semântica real na `Saúde do Cofre` (verde/âmbar/vermelho), mini indicadores de Extensão e Backup, modal de atalhos (`?`) e botão `Desfazer` ao mover itens para a Lixeira.
+5. **Auditoria & Saúde do Cofre v3.0 + Tela de Desbloqueio Lapidada**
+   - Novo card de **Entropia Média** em bits com barra segmentada e tradução prática de resistência, barras de progresso nos 4 KPIs e tela de desbloqueio com halo bronze radial e especificações criptográficas.
+
+---
+
 ## 🧩 Próximos Releases Planejados
-* **v2.3.0:** Novos tipos de itens (Notas Seguras, Cartões, Chaves de API/SSH), Troca de Senha Mestra, Backup Criptografado (`.aegis`) e Múltiplos Cofres.
-* **v2.4.0:** Extensão Companion 2.0 (detecção e salvamento automático de senhas no navegador, gerador inline e atalho `Alt+Shift+V`).
-* **v2.5.0:** Auditoria profunda (senhas antigas + verificação opcional k-Anonymity) e Desbloqueio Rápido no Windows.
+* **v3.1.0:** Novos tipos de itens (Notas Seguras, Cartões, Chaves de API/SSH), Troca de Senha Mestra, Backup Criptografado (`.aegis`) e Múltiplos Cofres.
+* **v3.2.0:** Extensão Companion 2.0 (detecção e salvamento automático de senhas no navegador, gerador inline e atalho `Alt+Shift+V`).
+* **v3.3.0:** Auditoria profunda (senhas antigas + verificação opcional k-Anonymity) e Desbloqueio Rápido no Windows.

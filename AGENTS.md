@@ -7,7 +7,7 @@ Este arquivo fornece contexto completo para **qualquer agente de IA ou desenvolv
 ## 1. Visão Geral do Projeto
 
 - **Nome:** AegisCore — Password Vault Engine
-- **Versão Atual:** `v2.2.2`
+- **Versão Atual:** `v3.0.0`
 - **Plataforma Alvo:** Windows (Desktop nativo via PyWebview + Extensão de Navegador Manifest V3)
 - **Licença:** MIT (Open Source)
 - **Repositório:** `MatheusgVentura/AegisCore`
@@ -125,23 +125,24 @@ Tokens definidos em `ui/style.css`:
 - **v2.2.0 — Organização, Lixeira & Histórico:** Pastas/Categorias na sidebar, Tags pesquisáveis, Histórico automático de senhas (até 10 versões), Lixeira com restauração/esvaziamento, Campos customizados (com opção oculta), notas multilinha e ordenação rápida persistida.
 - **v2.2.1 — Backup Automático Criptografado:** Espelhamento automático de `vault.enc` para pasta escolhida pelo usuário (ex: Google Drive / OneDrive) e restauração 1-clique de arquivo `vault.enc`.
 - **v2.2.2 — Correção do Auto-Updater & Instalador:** Execução do instalador via `ShellExecuteW` e instalação em `%LOCALAPPDATA%\Programs\AegisCore` com `PrivilegesRequired=lowest` (sem prompt UAC).
+- **v3.0.0 — Redesign Desert Gold 3.0 & Heurísticas de Nielsen:** Modo Lista Compacta como padrão, Vault Inspector Docked com transição suave, cards uniformes sem fadiga de dourado, notas protegidas contra *shoulder surfing*, zero duplicação de filtros, Sidebar recolhível (`Ctrl+B`), status bar de Extensão/Backup, modal de atalhos (`?`), toast com "Desfazer" na Lixeira e Auditoria com card de Entropia Média.
 
 ---
 
 ## 6. Próximas Mudanças Planejadas (Roadmap)
 
-### 🎯 v2.3.0 — Expansão de Cofre & Tipos de Itens
+### 🎯 v3.1.0 — Expansão de Cofre & Tipos de Itens
 - Novos tipos de itens no cofre: **Notas Seguras**, **Cartões** (crédito/débito) e **Chaves de API / SSH**.
 - **Troca de Senha Mestra** (re-derivação de chave com novo salt + re-criptografia atômica do cofre).
 - **Backup Criptografado portátil (`.aegis`)** (exportação/importação com senha própria ou do cofre).
 - Suporte a **Múltiplos Cofres** (alternância entre cofres pessoais/trabalho).
 
-### 🎯 v2.4.0 — Extensão Companion 2.0
+### 🎯 v3.2.0 — Extensão Companion 2.0
 - Detecção e **salvamento automático de novas senhas / atualizações** direto pelo navegador.
 - **Gerador de senhas inline** nos campos de cadastro da web.
 - Atalho rápido `Alt+Shift+V` na extensão para preenchimento instantâneo.
 
-### 🎯 v2.5.0 — Auditoria Profunda & Desbloqueio Rápido
+### 🎯 v3.3.0 — Auditoria Profunda & Desbloqueio Rápido
 - Auditoria de **senhas antigas** (baseada em `atualizado_em` / `password_history`).
 - Verificação opcional (opt-in explícito) de vazamentos via **k-Anonymity (HIBP)** sem expor a senha.
 - **Desbloqueio Rápido no Windows** (integração nativa, ex: Windows Hello / PIN).
