@@ -525,6 +525,11 @@ function setupEventListeners() {
     btnToggleSidebar.addEventListener('click', toggleSidebarCollapsed);
   }
 
+  const btnToggleFavicons = document.getElementById('btn-toggle-favicons');
+  if (btnToggleFavicons) {
+    btnToggleFavicons.addEventListener('click', toggleFaviconsQuick);
+  }
+
   const btnRestoreUnlock = document.getElementById('btn-restore-vault-unlock');
   if (btnRestoreUnlock) {
     btnRestoreUnlock.addEventListener('click', handleRestoreVaultFile);
@@ -754,6 +759,7 @@ function showDashboard() {
   if (noticeBox) noticeBox.style.display = 'none';
   setViewMode(state.settings?.view_mode || 'list', false);
   setSortBy(state.settings?.sort_by || 'manual', false);
+  syncFaviconsToggleButton();
   switchView('credentials');
   renderCards();
   updateHealthHud();
@@ -3779,4 +3785,36 @@ function updateEcosystemStatusDots() {
     dotBkp.classList.toggle('online', hasBackup);
     dotBkp.classList.toggle('warn', !hasBackup);
   }
+  syncFaviconsToggleButton();
+}
+
+function syncFaviconsToggleButton() {
+  const btn = document.getElementById('btn-toggle-favicons');
+  if (!btn) return;
+  const enabled = Boolean(state.settings?.fetch_favicons);
+  btn.classList.toggle('active', enabled);
+  btn.title = enabled
+    ? 'Logos oficiais dos sites: Ativadas (clique para voltar ao modo 100% offline)'
+    : 'Logos oficiais dos sites: Desativadas / Modo Offline (clique para ativar)';
+}
+
+async function toggleFaviconsQuick() {
+  const nextVal = !Boolean(state.settings?.fetch_favicons);
+  state.settings.fetch_favicons = nextVal;
+  syncFaviconsToggleButton();
+  renderCards();
+  if (state.selectedEntryId) {
+    renderDetailDrawer(false);
+  }
+  try {
+    await callApi('update_settings', { fetch_favicons: nextVal });
+  } catch (err) {
+    console.error('Erro ao salvar preferência de logos:', err);
+  }
+  triggerToast(
+    nextVal
+      ? 'Logos oficiais dos sites ativadas'
+      : 'Modo 100% Offline: exibindo monogramas locais',
+    3
+  );
 }

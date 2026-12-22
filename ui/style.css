@@ -3490,3 +3490,34 @@ aside#app-sidebar.collapsed .sidebar-ecosystem-bar {
   width: 28px;
   height: 28px;
 }
+
+/* Botão rápido de Logos oficiais na barra superior */
+.btn-favicon-toggle {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-fast);
+}
+
+.btn-favicon-toggle:hover {
+  border-color: var(--border-card-hover);
+  color: var(--gold-light);
+  background: var(--bg-card-hover);
+}
+
+.btn-favicon-toggle.active {
+  background: var(--bg-pill-active);
+  border-color: var(--gold-primary);
+  color: var(--gold-light);
+  box-shadow: 0 0 12px rgba(196, 155, 89, 0.14);
+}
