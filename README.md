@@ -1,21 +1,21 @@
 <div align="center">
 
-# 🛡️ AegisCore — Vault Engine
+# 🛡️ AegisCore — Vault Engine v3.0.0
 
 **[ 🇺🇸 English ](README.md)** • **[ 🇧🇷 Português (Brasil) ](README.pt-BR.md)**
 
+[![Release](https://img.shields.io/badge/Version-v3.0.0-c49b59.svg)](https://github.com/MatheusgVentura/AegisCore/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-gold.svg)](./LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D6.svg)](https://www.microsoft.com/windows)
 [![Security](https://img.shields.io/badge/Security-Argon2id%20%2B%20AES--256--GCM-success.svg)](#-cryptographic-architecture--security)
-[![Open Source](https://img.shields.io/badge/Open%20Source-%E2%99%A5-red.svg)](https://github.com/MatheusgVentura/AegisCore)
 
 <p align="center">
-  <strong>Local-first, open-source password vault for Windows, built on Argon2id and AES-256-GCM.</strong>
+  <strong>Local-first, 100% offline open-source password vault for Windows, built on Argon2id and AES-256-GCM with the Desert Gold 3.0 interface.</strong>
 </p>
 
 <p align="center">
-  <img src="./docs/screenshots/dashboard.png" alt="AegisCore Dashboard" width="880" style="border-radius: 8px;">
+  <img src="./docs/screenshots/dashboard.png" alt="AegisCore v3.0.0 Dashboard — Compact List & Docked Vault Inspector" width="900" style="border-radius: 8px;">
 </p>
 
 </div>
@@ -24,25 +24,25 @@
 
 ## 📖 Overview
 
-**AegisCore** is an independent, local-first, open-source credential and password manager built under the core principle of **Absolute Privacy & Zero Telemetry**. Your data never leaves your computer. There are no remote servers, analytics, trackers, or third-party cloud services involved.
+**AegisCore** is an independent, local-first, open-source credential and password manager built under the core principle of **Absolute Privacy & Zero Telemetry**. Your vault data never leaves your computer — there are no remote servers, analytics, trackers, or third-party cloud lock-in.
 
-The desktop interface is built with PyWebview, combining standard, well-reviewed cryptographic primitives with a native desktop experience.
+With **v3.0.0 ("Desert Gold 3.0")**, the desktop interface was redesigned following **Jakob Nielsen's 10 Usability Heuristics**, introducing a high-density Compact List view, a smoothly animated Docked Vault Inspector, shoulder-surfing note protection, collapsible sidebar (`Ctrl+B`), keyboard shortcuts modal (`?`), and an upgraded Security Audit dashboard with Average Entropy analytics.
 
 ---
 
-## 📸 Visual Showcase
+## 📸 Visual Showcase (v3.0.0)
 
 <div align="center">
 
-| Unlock Vault (Master Key) | Real-time Entropy Password Generator |
+| Unlock Vault (Desert Gold 3.0) | Password & Diceware Generator |
 | :---: | :---: |
-| <img src="./docs/screenshots/unlock.png" width="430" style="border-radius: 6px;"/> | <img src="./docs/screenshots/generator.png" width="430" style="border-radius: 6px;"/> |
-| *Vault secured by Argon2id key derivation* | *CSPRNG generation with live Shannon entropy evaluation* |
+| <img src="./docs/screenshots/unlock.png" width="440" style="border-radius: 6px;"/> | <img src="./docs/screenshots/generator.png" width="440" style="border-radius: 6px;"/> |
+| *Master key unlock powered by Argon2id (64 MB) + AES-256-GCM* | *CSPRNG passwords & PT-BR Diceware passphrases with live entropy* |
 
-| Vault Health & Security Audit Dashboard (v1.1.0) |
+| Vault Health & Security Audit Dashboard (v3.0.0) |
 | :---: |
-| <img src="./docs/screenshots/audit_health.png" width="880" style="border-radius: 8px;"/> |
-| *Continuous cryptographic entropy monitoring, password reuse detection, and 2FA coverage analysis* |
+| <img src="./docs/screenshots/audit_health.png" width="900" style="border-radius: 8px;"/> |
+| *Real-time cryptographic entropy average, segmented strength bar, password reuse detection, and 2FA coverage* |
 
 </div>
 
@@ -50,75 +50,57 @@ The desktop interface is built with PyWebview, combining standard, well-reviewed
 
 ## 🔒 Cryptographic Architecture & Security
 
-AegisCore's security posture strictly obeys **Kerckhoffs's Principle**: security must reside entirely in the mathematical strength of the algorithm and the master password, rather than through obscurity.
+AegisCore follows **Kerckhoffs's Principle**: security resides entirely in the mathematical strength of standard algorithms and your master password.
 
-- **Key Derivation Function (KDF):** Powered by `Argon2id` (Password Hashing Competition winner) configured with **64 MB** of dedicated RAM, 4 iterations, 4 parallel lanes, and a cryptographic 16-byte random salt (`os.urandom(16)`). This makes GPU/ASIC brute-force attacks significantly more expensive.
-- **Authenticated Encryption (AEAD):** Symmetrically encrypted with `AES-256-GCM` featuring a 128-bit integrity tag and fresh 96-bit random nonces per write operation. Tampering with even a single bit causes immediate decryption failure.
-- **Atomic Persistence with `os.fsync()`:** All disk writes are first committed to temporary buffers with physical drive synchronization before performing atomic OS replacement, reducing the risk of vault corruption during sudden power failures.
-- **Automatic Backups (`vault.enc.bak`):** Prior state is seamlessly mirrored to a safety backup file on each commit.
-- **Memory & Clipboard Sanitization:** Clipboard entries auto-wipe after 15 seconds, and in-memory cryptographic keys are immediately cleared when locking the session.
+- **Key Derivation Function (KDF):** `Argon2id` with **64 MB** RAM, 4 iterations, 4 parallel lanes, and a 16-byte random salt (`os.urandom(16)`).
+- **Authenticated Encryption (AEAD):** `AES-256-GCM` with 128-bit authentication tag and fresh 96-bit random nonces on every write.
+- **Atomic Persistence with `os.fsync()`:** Disk writes go to temporary files with hardware flush before atomic replacement, plus an automatic safety backup (`vault.enc.bak`).
+- **Encrypted Auto-Backup Mirroring:** Optionally mirror your encrypted `vault.enc` automatically to a local folder of your choice (e.g., Google Drive / OneDrive) with 1-click restore.
+- **Memory, Clipboard & Shoulder-Surfing Protection:** In-memory keys are wiped on lock, sensitive clipboard items auto-clear after 15s (configurable), and vault notes are masked by default in the Inspector.
 
 ---
 
-## ✨ Features
+## ✨ Key Features
 
-- **AegisCore Companion Extension (Chrome, Brave, Edge & Firefox):** Manifest V3 browser companion for 1-click credential autofill and real-time 2FA/TOTP code injection via local secure loopback IPC (`127.0.0.1:18291`).
-- **Universal Auto-Type (`Ctrl + Alt + V`):** Automatically type credentials directly into any browser or Windows application with safety delays and optional automatic form submission.
-- **System Tray Integration:** Daemonize into Windows notification area with a quick-access menu (unlock, lock, quick password generation, and minimize-on-close).
-- **Proactive Inactivity Auto-Lock:** Configurable idle timer (1, 5, 15, 30, 60 min) that sanitizes RAM keys and clipboard buffer if your workstation is unattended.
-- **Diceware Passphrase Generator:** Generate highly memorable and cryptographically strong passphrases with Portuguese dictionary support and live entropy scoring.
-- **Integrated 2FA / TOTP Authenticator:** Generates RFC 6238 compliant 6-digit tokens with real-time 30s countdown and 1-click clipboard copy on credential cards.
-- **Vault Health & Security Audit Dashboard:** Analytical dashboard evaluating vault resilience (0-100%), identifying low-entropy passwords, reused credentials, and multi-factor authentication (2FA) coverage with direct corrective actions.
-- **Seamless CSV Import & Export:** Effortlessly migrate credentials from Chrome, Edge, Brave, Bitwarden, and KeePassXC with intelligent field auto-detection.
-- **Settings HUD & Atomic Persistence:** System preferences dashboard backed by atomic `settings.json` disk writes.
-- **Smart Logo Auto-Detection:** Automatically matches brand icons for hundreds of services (GitHub, AWS, Google, ProtonMail, OpenAI, Discord, Steam, Microsoft, Brazilian banks, etc.).
-- **Quick Browser Launch (↗️):** Direct action buttons on credential cards to open login portals securely in your default browser.
-- **Drag-and-Drop Reordering:** Organize entries manually with intuitive drag-and-drop mechanics preserved securely on disk.
-- **1-Click Favorites:** Star high-priority accounts for instant filtering.
-- **Instant Search (`Ctrl + K`):** Real-time multi-attribute search across services, usernames, or custom notes.
-- **100% Offline & Private:** Zero network requests, zero telemetry.
+- **Desert Gold 3.0 Interface & Smooth Transitions:** Default high-density **Compact List** with 1-click switch to **Uniform Grid**, smoothly animated **Docked Vault Inspector** on desktop (`>= 1200px`), collapsible sidebar (`Ctrl+B`), and 1-click **Logos** toggle (keeping 100% offline mode by default).
+- **AegisCore Companion Extension (Chrome, Brave, Edge & Firefox):** Manifest V3 extension for 1-click login autofill and 2FA/TOTP codes via authenticated local loopback server (`127.0.0.1:18291`) with 6-digit pairing.
+- **Organization, Trash & Password History:** Folders/Categories, searchable `#tags`, unlimited custom fields (with hidden/sensitive toggle), automatic **Password History** (up to 10 previous versions), and recoverable **Trash** with 6-second **Undo** toast.
+- **Command Palette (`Ctrl + K`) & Shortcuts (`?`):** Spotlight-style search with keyboard-only workflows (`Enter`, `Shift+Enter` copy password, `Alt+Enter` Auto-Type).
+- **Universal Auto-Type (`Ctrl + Alt + V`) & System Tray:** Type credentials into any Windows app or browser, minimize to tray, and lock automatically on inactivity.
+- **Integrated 2FA / TOTP Authenticator (RFC 6238):** Live 6-digit codes with animated 30s countdown ring and 1-click copy.
+- **Vault Health & Security Audit:** Resilience score (`0–100%`), average entropy in bits with practical crack-time estimate, weak/reused password detection, and 2FA coverage.
+- **CSV Import/Export & 1-Click Auto-Updater:** Import from Chrome, Edge, Brave, Bitwarden, and KeePassXC; update via verified SHA-256 GitHub Releases installed in `%LOCALAPPDATA%\Programs\AegisCore` without UAC prompts.
 
 ---
 
 ## 🚀 Getting Started
 
-### 🧩 Installing the Browser Companion Extension
-1. In your browser (**Google Chrome**, **Brave**, or **Edge**), navigate to the extensions page: `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
-2. Toggle **Developer mode** in the top-right corner.
-3. Click **Load unpacked** and select the `extension/` directory (or extract `dist/AegisCore-Companion-Extension-v2.0.0.zip`).
-4. Click the AegisCore shield badge on the browser toolbar and select **"Conectar ao AegisCore"**.
-5. Confirm the 6-digit pairing code on your **AegisCore Desktop** app.
-6. Done! 1-click credential autofill badges will now appear in login fields automatically.
-
-### 🌟 For End Users (No Python required)
+### 🌟 For End Users (Windows — No Python required)
 1. Go to the [**Releases**](https://github.com/MatheusgVentura/AegisCore/releases) tab.
-2. Download the official installer **`AegisCore-v2.0.0-Setup.exe`** or portable package **`AegisCore-v2.0.0-Portable-Windows.zip`**.
-3. Run the installer or extract the zip and double-click **`AegisCore.exe`**.
+2. Download the official installer **`AegisCore-v3.0.0-Setup.exe`** (no admin/UAC required) or the portable package **`AegisCore-Portable-Windows.zip`**.
+3. Run the installer or extract the zip and launch **`AegisCore.exe`**.
+
+### 🧩 Installing the Browser Companion Extension
+1. In **Google Chrome**, **Brave**, or **Edge**, open `chrome://extensions` (or `edge://extensions` / `brave://extensions`).
+2. Enable **Developer mode** in the top-right corner.
+3. Click **Load unpacked** and select the `extension/` folder (or extract `AegisCore-Companion-Extension-v3.0.0.zip` from Releases).
+4. Click the AegisCore shield icon in the browser toolbar, click **"Conectar ao AegisCore"**, and confirm the 6-digit pairing code in AegisCore Desktop.
 
 ### 💻 For Developers (Running from source)
 
-#### 1. Clone the repository
-```bash
+```powershell
 git clone https://github.com/MatheusgVentura/AegisCore.git
 cd AegisCore
-```
-
-#### 2. Install dependencies
-```bash
 pip install -r requirements.txt
-```
-
-#### 3. Run development server
-```bash
 python app.py
 ```
-*(Or in background without terminal console: `pythonw app.py` or double-click `iniciar_aegiscore.bat`)*
 
-#### 4. Build standalone Windows binary locally
+#### Build & Tests
 ```powershell
+pytest -v
 .\build.bat
+python build_extension.py
 ```
-Artifacts will be placed inside the `dist/` directory.
 
 ---
 
@@ -126,33 +108,26 @@ Artifacts will be placed inside the `dist/` directory.
 
 ```text
 📁 AegisCore/
-│
-├── 📄 app.py                  # Application entry point (PyWebview + API Bridge)
-├── 📄 vault_core.py            # Cryptographic engine (Argon2id, AES-GCM & atomic I/O)
-├── 📄 build.bat               # Automated Windows packaging script
-├── 📄 installer.iss           # Windows Installer script (Inno Setup)
-├── 📄 iniciar_aegiscore.bat   # Python background launcher
-├── 📄 requirements.txt        # Python dependency manifest
-├── 📄 LICENSE                 # MIT Open Source License
-├── 📄 aegiscore.ico           # High-resolution application icon
-├── 📄 README.md               # English Documentation
-├── 📄 README.pt-BR.md         # Portuguese Documentation
-│
-├── 📁 ui/                     # Native Web HUD
-│   ├── 📄 index.html          # Semantic structure & modals
-│   ├── 📄 style.css           # Tactical Imperial Bronze styling & Orbitron / Michroma typography
-│   ├── 📄 app.js              # State management & pywebview bridge
-│   └── 📄 logo.png            # AegisCore imperial bronze shield insignia
-│
-└── 📁 docs/screenshots/       # UI showcase images
+├── 📄 app.py                  # Desktop entry point (PyWebview VaultApi, System Tray, Auto-Type)
+├── 📄 vault_core.py           # Crypto engine (Argon2id + AES-256-GCM, TOTP, Diceware, Audit, CSV, Backup)
+├── 📄 companion_server.py     # Secure local loopback server (127.0.0.1:18291) for browser extension
+├── 📄 updater.py              # 1-click GitHub Releases Auto-Updater with SHA-256 verification
+├── 📁 ui/                     # 100% offline vanilla HTML/CSS/JS Desert Gold 3.0 HUD + local fonts
+├── 📁 extension/              # Manifest V3 Browser Companion Extension (Chrome/Edge/Brave/Firefox)
+├── 📁 tests/                  # Automated pytest test suite
+├── 📄 AegisCore.spec          # PyInstaller packaging spec
+├── 📄 installer.iss           # Inno Setup installer script (per-user, no UAC)
+├── 📄 build.bat               # Windows build script
+├── 📄 build_extension.py      # Companion extension zip packager
+├── 📄 ROADMAP.md              # Version history & future roadmap
+├── 📄 AGENTS.md               # Architecture & context guide for contributors and AI agents
+└── 📁 docs/screenshots/       # v3.0.0 UI showcase screenshots
 ```
 
 ---
 
-## ⚖️ License & Open Source Auditing
+## ⚖️ License
 
 This project is licensed under the [MIT License](./LICENSE).
-
-In the domain of cybersecurity, transparency is imperative. Developers and security auditors are actively encouraged to review the implementation, submit pull requests, and report issues.
 
 Copyright (c) 2026 Matheus Ventura.
