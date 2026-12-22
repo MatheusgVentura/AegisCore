@@ -752,7 +752,7 @@ function showDashboard() {
   document.getElementById('dashboard-wrapper').style.display = 'flex';
   const noticeBox = document.getElementById('unlock-auto-notice');
   if (noticeBox) noticeBox.style.display = 'none';
-  setViewMode(state.settings?.view_mode || 'grid', false);
+  setViewMode(state.settings?.view_mode || 'list', false);
   setSortBy(state.settings?.sort_by || 'manual', false);
   switchView('credentials');
   renderCards();
@@ -769,14 +769,25 @@ function showError(element, msg) {
   element.style.display = 'block';
 }
 
-// Descoberta Inteligente de Logo por Serviço (respeita Modo 100% Offline)
-function getServiceLogoUrl(servico) {
+// Descoberta Inteligente de Logo por URL ou Serviço (respeita Modo 100% Offline)
+function getServiceLogoUrl(entryOrServico) {
   if (!state.settings?.fetch_favicons) return '';
+
+  const isObj = entryOrServico && typeof entryOrServico === 'object';
+  const rawUrl = isObj ? (entryOrServico.url || '') : '';
+  const servico = isObj ? (entryOrServico.servico || '') : String(entryOrServico || '');
+
+  // 1. Prioriza o domínio real da URL cadastrada na credencial
+  const urlDomain = extractCleanDomain(rawUrl);
+  if (urlDomain && urlDomain.includes('.')) {
+    return `https://www.google.com/s2/favicons?domain=${encodeURIComponent(urlDomain)}&sz=64`;
+  }
+
   if (!servico) return '';
   const clean = servico.toLowerCase().trim();
 
   const map = {
-    gmail: 'gmail.com',
+    gmail: 'mail.google.com',
     google: 'google.com',
     hackerone: 'hackerone.com',
     github: 'github.com',
@@ -1295,7 +1306,7 @@ function renderCards() {
       .slice(0, 2)
       .toUpperCase();
 
-    const logoUrl = getServiceLogoUrl(entry.servico);
+    const logoUrl = getServiceLogoUrl(entry);
     const monogramBg = getServiceMonogramStyle(entry.servico);
     const siteUrl = getServiceUrl(entry);
     const cleanDomain = extractCleanDomain(entry.url || siteUrl);
