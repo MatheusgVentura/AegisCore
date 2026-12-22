@@ -1,21 +1,21 @@
 <div align="center">
 
-# 🛡️ AegisCore — Vault Engine
+# 🛡️ AegisCore — Vault Engine v3.0.0
 
 **[ 🇺🇸 English ](README.md)** • **[ 🇧🇷 Português (Brasil) ](README.pt-BR.md)**
 
+[![Release](https://img.shields.io/badge/Vers%C3%A3o-v3.0.0-c49b59.svg)](https://github.com/MatheusgVentura/AegisCore/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-gold.svg)](./LICENSE)
 [![Python](https://img.shields.io/badge/Python-3.10%2B-blue.svg)](https://www.python.org/)
 [![Platform](https://img.shields.io/badge/Platform-Windows-0078D6.svg)](https://www.microsoft.com/windows)
 [![Security](https://img.shields.io/badge/Security-Argon2id%20%2B%20AES--256--GCM-success.svg)](#-arquitetura-criptográfica--segurança)
-[![Open Source](https://img.shields.io/badge/Open%20Source-%E2%99%A5-red.svg)](https://github.com/MatheusgVentura/AegisCore)
 
 <p align="center">
-  <strong>Cofre de senhas local e de código aberto para Windows, baseado em Argon2id e AES-256-GCM.</strong>
+  <strong>Cofre de senhas local, 100% offline e de código aberto para Windows, baseado em Argon2id e AES-256-GCM com interface Desert Gold 3.0.</strong>
 </p>
 
 <p align="center">
-  <img src="./docs/screenshots/dashboard.png" alt="AegisCore Dashboard" width="880" style="border-radius: 8px;">
+  <img src="./docs/screenshots/dashboard.png" alt="AegisCore v3.0.0 Dashboard — Lista Compacta e Inspector Lateral Docked" width="900" style="border-radius: 8px;">
 </p>
 
 </div>
@@ -24,25 +24,25 @@
 
 ## 📖 Visão Geral
 
-O **AegisCore** é um gerenciador de senhas e credenciais local, independente e de código aberto (*Open Source*). Projetado sob o lema **Privacidade Absoluta e Zero Telemetria**, seus dados jamais saem do seu computador. Não há servidores externos, rastreadores ou nuvens de terceiros envolvidas.
+O **AegisCore** é um gerenciador de senhas e credenciais local, independente e de código aberto (*Open Source*), projetado sob o lema **Privacidade Absoluta e Zero Telemetria**. Seus dados jamais saem do seu computador — sem servidores externos, rastreadores ou dependência de nuvens de terceiros.
 
-A interface desktop é construída com PyWebview, combinando primitivas criptográficas padronizadas e amplamente revisadas com a experiência de um aplicativo nativo.
+Na **v3.0.0 ("Desert Gold 3.0")**, a interface desktop foi redesenhada seguindo as **10 Heurísticas de Usabilidade de Jakob Nielsen**, trazendo **Modo Lista Compacta** como padrão, **Vault Inspector Docked** com transições suaves, proteção de notas contra *shoulder surfing*, barra lateral recolhível (`Ctrl+B`), central de atalhos (`?`) e um dashboard de **Auditoria & Saúde do Cofre** com análise de **Entropia Média**.
 
 ---
 
-## 📸 Demonstração Visual
+## 📸 Demonstração Visual (v3.0.0)
 
 <div align="center">
 
-| Tela de Desbloqueio (Master Key) | Gerador com Entropia em Tempo Real |
+| Tela de Desbloqueio (Desert Gold 3.0) | Gerador de Senhas & Diceware PT-BR |
 | :---: | :---: |
-| <img src="./docs/screenshots/unlock.png" width="430" style="border-radius: 6px;"/> | <img src="./docs/screenshots/generator.png" width="430" style="border-radius: 6px;"/> |
-| *Cofre trancado por derivação de chave Argon2id* | *Geração CSPRNG com medição de bits de entropia* |
+| <img src="./docs/screenshots/unlock.png" width="440" style="border-radius: 6px;"/> | <img src="./docs/screenshots/generator.png" width="440" style="border-radius: 6px;"/> |
+| *Cofre selado por derivação de chave Argon2id (64 MB) + AES-256-GCM* | *Geração CSPRNG e frases-senha Diceware com entropia em tempo real* |
 
-| Dashboard de Auditoria & Saúde do Cofre (v1.1.0) |
+| Dashboard de Auditoria & Saúde do Cofre (v3.0.0) |
 | :---: |
-| <img src="./docs/screenshots/audit_health.png" width="880" style="border-radius: 8px;"/> |
-| *Monitoramento contínuo de entropia criptográfica, detecção de reuso de senhas e análise de cobertura 2FA* |
+| <img src="./docs/screenshots/audit_health.png" width="900" style="border-radius: 8px;"/> |
+| *Monitoramento de entropia média, barra segmentada, detecção de reuso e cobertura 2FA* |
 
 </div>
 
@@ -50,76 +50,57 @@ A interface desktop é construída com PyWebview, combinando primitivas criptogr
 
 ## 🔒 Arquitetura Criptográfica & Segurança
 
-A segurança do AegisCore segue rigorosamente o **Princípio de Kerckhoffs**: a segurança reside inteiramente na força da chave matemática e da sua senha mestra, e não em esconder o código-fonte.
+A segurança do AegisCore segue rigorosamente o **Princípio de Kerckhoffs**: a proteção reside na força matemática das primitivas criptográficas padronizadas e na sua senha mestra.
 
-- **Derivação de Chaves (KDF):** Utiliza `Argon2id` (vencedor da *Password Hashing Competition*) com **64 MB** de memória RAM dedicada, 4 iterações e 4 pistas paralelas (`lanes`), além de Salt criptográfico exclusivo de 16 bytes (`os.urandom(16)`). Isso torna ataques de força bruta com GPUs ou ASICs muito mais caros.
-- **Cifra Autenticada (AEAD):** Criptografia simétrica `AES-256-GCM` com verificação de integridade via Tag de 128 bits e Nonce aleatório de 96 bits a cada gravação. Se um único bit do cofre for modificado indevidamente, o cofre recusa a abertura.
-- **Persistência Atômica com `os.fsync()`:** Todas as gravações no disco são feitas primeiro em um arquivo temporário com flush forçado no hardware do disco antes da substituição atômica, reduzindo o risco de arquivos corrompidos em quedas repentinas de energia.
-- **Backup Automático (`vault.enc.bak`):** Um backup prévio do estado anterior do cofre é preservado automaticamente a cada modificação.
-- **Higienização de Memória e Clipboard:** Limpeza automática da área de transferência após 15 segundos ao copiar senhas, prevenindo que outros programas capturem seus dados copiados.
+- **Derivação de Chaves (KDF):** `Argon2id` com **64 MB** de memória RAM, 4 iterações, 4 pistas paralelas (`lanes`) e Salt aleatório de 16 bytes (`os.urandom(16)`).
+- **Cifra Autenticada (AEAD):** `AES-256-GCM` com tag de integridade de 128 bits e Nonce aleatório de 96 bits a cada gravação.
+- **Persistência Atômica com `os.fsync()`:** Gravações em arquivo temporário com flush em disco antes da substituição atômica + backup prévio (`vault.enc.bak`).
+- **Backup Automático Criptografado:** Espelhamento automático do `vault.enc` cifrado para uma pasta local escolhida por você (ex: Google Drive / OneDrive) com restauração em 1 clique.
+- **Higienização de Memória, Clipboard & Anti *Shoulder Surfing*:** Chaves limpas da RAM ao bloquear, limpeza automática da área de transferência (15s configuráveis) e notas mascaradas por padrão no Inspector.
 
 ---
 
-## ✨ Funcionalidades
+## ✨ Funcionalidades Principais
 
-- **AegisCore Companion Extension (Chrome, Brave, Edge & Firefox):** Extensão Manifest V3 com preenchimento seguro de login e códigos 2FA/TOTP com 1 clique direto nas páginas web via mini-servidor local seguro em loopback (`127.0.0.1:18291`).
-- **Auto-Type Global & Preenchimento Universal (`Ctrl + Alt + V`):** Digite suas credenciais automaticamente em qualquer navegador ou programa do Windows com delay seguro e submissão automática configurável.
-- **Bandeja do Sistema (System Tray Icon):** Opere em segundo plano com menu de contexto rápido para desbloqueio, bloqueio, geração expressa de senhas e minimização ao fechar.
-- **Auto-Bloqueio por Inatividade:** Proteção proativa com temporizador configurável (1, 5, 15, 30, 60 min) que higieniza chaves da memória RAM e área de transferência se o computador ficar ocioso.
-- **Gerador de Frases-Senha (Diceware em Português):** Gere senhas mnemônicas e seguras baseadas em palavras da língua portuguesa com cálculo dinâmico de entropia.
-- **Autenticador 2FA / TOTP Integrado:** Gera tokens temporários de 6 dígitos (RFC 6238) com contador regressivo de 30s e cópia em 1 clique direto no cartão.
-- **Auditoria de Segurança & Saúde do Cofre:** Dashboard analítico que calcula a resiliência do cofre (0 a 100%), identificando senhas de baixa entropia, credenciais reutilizadas e cobertura de autenticação multifator (2FA) com ações corretivas diretas.
-- **Importação e Exportação Descomplicada (CSV):** Migre em segundos suas credenciais de navegadores (Chrome, Edge, Brave) ou outros gerenciadores (Bitwarden, KeePassXC) com detecção automática de colunas.
-- **Central de Preferências do Sistema:** Ajuste e persista preferências de bloqueio, temporizador de clipboard, bandeja e auto-type em arquivo atômico `settings.json`.
-- **Reconhecimento Automático de Logos:** Detecção visual inteligente de centenas de serviços (GitHub, AWS, Google, ProtonMail, OpenAI, Discord, Steam, Microsoft, bancos brasileiros, etc.).
-- **Acesso Rápido ao Navegador (↗️):** Botão direto no card para abrir o serviço ou página de login com segurança no navegador padrão do sistema.
-- **Organização por Drag-and-Drop:** Reordene seus cartões arrastando e soltando livremente, com persistência criptografada.
-- **Favoritos com 1 Clique:** Marque suas contas prioritárias para filtragem rápida.
-- **Busca Instantânea (`Ctrl + K`):** Localize qualquer serviço, usuário ou nota instantaneamente pelo teclado.
-- **Sem Telemetria:** Zero rastreamento, zero conexões de dados para a internet.
+- **Interface Desert Gold 3.0 & Transições Suaves:** **Lista Compacta** de alta densidade como padrão com alternância 1-clique para **Grade uniforme**, **Vault Inspector Docked** com abertura fluida em telas largas (`>= 1200px`), sidebar recolhível (`Ctrl+B`) e botão rápido **Logos** na barra superior (mantendo o modo 100% offline por padrão).
+- **AegisCore Companion Extension (Chrome, Brave, Edge & Firefox):** Extensão Manifest V3 para preenchimento de login e códigos 2FA/TOTP em 1 clique via servidor local em loopback (`127.0.0.1:18291`) com pareamento de 6 dígitos.
+- **Organização, Lixeira & Histórico de Senhas:** Pastas/Categorias, `#tags` pesquisáveis, campos customizados (com opção oculta para PINs/chaves), **Histórico automático de senhas** (até 10 versões) e **Lixeira** com toast de **Desfazer (6s)**.
+- **Paleta de Comandos (`Ctrl + K`) & Atalhos (`?`):** Busca instantânea pelo teclado (`Enter`, `Shift+Enter` copiar senha, `Alt+Enter` Auto-Type).
+- **Auto-Type Global (`Ctrl + Alt + V`) & Bandeja do Sistema:** Digite credenciais em qualquer janela do Windows, minimize para a bandeja e bloqueie automaticamente por inatividade.
+- **Autenticador 2FA / TOTP Integrado (RFC 6238):** Códigos de 6 dígitos com anel circular animado de 30s e cópia em 1 clique.
+- **Auditoria & Saúde do Cofre:** Pontuação de resiliência (`0–100%`), entropia média em bits com estimativa prática de resistência, detecção de senhas vulneráveis/reutilizadas e cobertura 2FA.
+- **Importação/Exportação CSV & Auto-Updater 1-Clique:** Migre de Chrome, Edge, Brave, Bitwarden e KeePassXC; atualize via GitHub Releases com validação `SHA-256` e instalação em `%LOCALAPPDATA%\Programs\AegisCore` sem prompt UAC.
 
 ---
 
 ## 🚀 Como Usar e Instalar
 
-### 🧩 Como Instalar a Extensão de Navegador (Companion Extension)
-1. No seu navegador (**Google Chrome**, **Brave** ou **Edge**), acesse a página de extensões digitando `chrome://extensions` (ou `edge://extensions` / `brave://extensions`).
-2. Ative a chave **"Modo do desenvolvedor"** no canto superior direito.
-3. Clique no botão **"Carregar sem compactação"** (*Load unpacked*).
-4. Selecione a pasta `extension/` do AegisCore (ou extraia o arquivo `dist/AegisCore-Companion-Extension-v2.0.0.zip`).
-5. Clique no ícone do escudo AegisCore na barra de ferramentas do navegador e selecione **"Conectar ao AegisCore"**.
-6. Uma solicitação com código de 6 dígitos abrirá no **AegisCore Desktop**. Clique em **"Autorizar Conexão"**.
-7. Pronto! Os campos de login agora exibirão o badge de 1 clique do AegisCore.
-
-### 🌟 Para Usuários Finais (Sem precisar ter Python instalado)
+### 🌟 Para Usuários Finais (Windows — Sem precisar de Python)
 1. Acesse a aba [**Releases**](https://github.com/MatheusgVentura/AegisCore/releases) do repositório.
-2. Baixe o instalador oficial **`AegisCore-v2.0.0-Setup.exe`** ou o pacote portátil **`AegisCore-v2.0.0-Portable-Windows.zip`**.
-3. Extraia o arquivo `.zip` ou execute o instalador e inicie o **`AegisCore.exe`**.
+2. Baixe o instalador oficial **`AegisCore-v3.0.0-Setup.exe`** (instalação sem UAC) ou o pacote portátil **`AegisCore-Portable-Windows.zip`**.
+3. Execute o instalador ou extraia o `.zip` e inicie o **`AegisCore.exe`**.
+
+### 🧩 Como Instalar a Extensão de Navegador (Companion Extension)
+1. No **Google Chrome**, **Brave** ou **Edge**, acesse `chrome://extensions` (ou `edge://extensions` / `brave://extensions`).
+2. Ative o **"Modo do desenvolvedor"** no canto superior direito.
+3. Clique em **"Carregar sem compactação"** e selecione a pasta `extension/` (ou extraia `AegisCore-Companion-Extension-v3.0.0.zip` da Release).
+4. Clique no ícone do AegisCore na barra do navegador, clique em **"Conectar ao AegisCore"** e confirme o código de 6 dígitos no AegisCore Desktop.
 
 ### 💻 Para Desenvolvedores (Rodando do código-fonte)
 
-#### 1. Clonar o repositório
-```bash
+```powershell
 git clone https://github.com/MatheusgVentura/AegisCore.git
 cd AegisCore
-```
-
-#### 2. Instalar dependências
-```bash
 pip install -r requirements.txt
-```
-
-#### 3. Executar em modo de desenvolvimento
-```bash
 python app.py
 ```
-*(Ou em segundo plano sem janela de console: `pythonw app.py` ou duplo clique em `iniciar_aegiscore.bat`)*
 
-#### 4. Compilar o executável portátil localmente
+#### Testes e Build Local
 ```powershell
+pytest -v
 .\build.bat
+python build_extension.py
 ```
-Os arquivos autônomos serão gerados na pasta `dist/`.
 
 ---
 
@@ -127,33 +108,26 @@ Os arquivos autônomos serão gerados na pasta `dist/`.
 
 ```text
 📁 AegisCore/
-│
-├── 📄 app.py                  # Ponto de entrada do aplicativo (PyWebview + API Bridge)
-├── 📄 vault_core.py            # Motor criptográfico (Argon2id, AES-GCM e I/O atômico)
-├── 📄 build.bat               # Script de compilação automática para Windows
-├── 📄 installer.iss           # Script de instalador executável (Inno Setup)
-├── 📄 iniciar_aegiscore.bat   # Inicializador silencioso via Python
-├── 📄 requirements.txt        # Dependências do ecossistema Python
-├── 📄 LICENSE                 # Licença de código aberto MIT
-├── 📄 aegiscore.ico           # Ícone oficial em alta resolução
-├── 📄 README.md               # Documentação em Inglês
-├── 📄 README.pt-BR.md         # Documentação em Português do Brasil
-│
-├── 📁 ui/                     # Interface Web HUD nativa
-│   ├── 📄 index.html          # Marcação semântica e modais
-│   ├── 📄 style.css           # Design Bronze Imperial & tipografia Orbitron / Michroma
-│   ├── 📄 app.js              # Lógica de interface, drag-and-drop e bridges
-│   └── 📄 logo.png            # Brasão em bronze imperial do escudo AegisCore
-│
-└── 📁 docs/screenshots/       # Capturas de tela para demonstração
+├── 📄 app.py                  # Ponto de entrada Desktop (PyWebview VaultApi, System Tray, Auto-Type)
+├── 📄 vault_core.py           # Motor criptográfico (Argon2id + AES-256-GCM, TOTP, Diceware, Auditoria, CSV, Backup)
+├── 📄 companion_server.py     # Servidor local seguro em loopback (127.0.0.1:18291) para a extensão
+├── 📄 updater.py              # Auto-Updater 1-clique via GitHub Releases com verificação SHA-256
+├── 📁 ui/                     # Frontend Desert Gold 3.0 100% offline (HTML/CSS/JS puro + fontes locais)
+├── 📁 extension/              # Extensão Companion Manifest V3 (Chrome/Edge/Brave/Firefox)
+├── 📁 tests/                  # Suíte de testes automatizados (pytest)
+├── 📄 AegisCore.spec          # Configuração PyInstaller
+├── 📄 installer.iss           # Script Inno Setup (instalação por usuário, sem UAC)
+├── 📄 build.bat               # Script de build local Windows
+├── 📄 build_extension.py      # Empacotador ZIP da extensão
+├── 📄 ROADMAP.md              # Histórico e próximos passos
+├── 📄 AGENTS.md               # Guia de arquitetura e contexto para contribuidores e agentes de IA
+└── 📁 docs/screenshots/       # Capturas de tela da v3.0.0
 ```
 
 ---
 
-## ⚖️ Licença & Transparência
+## ⚖️ Licença
 
-Este projeto é software livre e de código aberto disponibilizado sob a licença [MIT](./LICENSE). 
-
-Acreditamos que todo software de segurança deve ser público e auditável. Pesquisadores de segurança e desenvolvedores são bem-vindos para inspecionar, auditar, abrir *issues* ou sugerir melhorias.
+Este projeto é software livre e de código aberto sob a licença [MIT](./LICENSE).
 
 Copyright (c) 2026 Matheus Ventura.

@@ -2669,3 +2669,855 @@ input[type="range"] {
   color: var(--text-muted);
   margin-top: 2px;
 }
+
+
+/* ==========================================================================
+   AegisCore v3.0.0 — Desert Gold 3.0 (Obsidiana Lapidada & Transições Suaves)
+   ========================================================================== */
+
+:root {
+  --ease-smooth: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-fast: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --inspector-width: 392px;
+}
+
+/* Acessibilidade de foco (Heurística H4) */
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+.nav-item:focus-visible,
+.filter-pill:focus-visible {
+  outline: 2px solid var(--gold-primary) !important;
+  outline-offset: 2px;
+}
+
+/* Transições suaves globais de layout */
+.app-content {
+  transition: margin-right 0.36s var(--ease-smooth);
+}
+
+/* ---------- Sidebar Recolhível & Status do Ecossistema ---------- */
+aside#app-sidebar {
+  position: relative;
+  transition: width 0.32s var(--ease-smooth), padding 0.32s var(--ease-smooth);
+  overflow: hidden;
+}
+
+.aegis-brand {
+  position: relative;
+}
+
+.btn-sidebar-collapse {
+  position: absolute;
+  top: -4px;
+  right: -2px;
+  width: 26px;
+  height: 26px;
+  border-radius: 7px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-muted);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-fast);
+}
+
+.btn-sidebar-collapse:hover {
+  color: var(--gold-light);
+  background: var(--bg-pill);
+  border-color: var(--border-card);
+}
+
+aside#app-sidebar.collapsed {
+  width: 72px;
+  padding: 20px 10px;
+}
+
+aside#app-sidebar.collapsed .aegis-brand-text,
+aside#app-sidebar.collapsed .nav-section-title,
+aside#app-sidebar.collapsed .nav-item span,
+aside#app-sidebar.collapsed .nav-badge,
+aside#app-sidebar.collapsed .nav-shortcut-hint,
+aside#app-sidebar.collapsed .ecosystem-dots,
+aside#app-sidebar.collapsed #sidebar-folders-section {
+  opacity: 0;
+  pointer-events: none;
+  display: none;
+}
+
+aside#app-sidebar.collapsed .aegis-logo-img {
+  width: 36px;
+  height: 36px;
+  margin-top: 22px;
+}
+
+aside#app-sidebar.collapsed .btn-sidebar-collapse {
+  right: 50%;
+  transform: translateX(50%);
+  top: -8px;
+}
+
+aside#app-sidebar.collapsed .nav-item {
+  justify-content: center;
+  padding: 9px 0;
+}
+
+aside#app-sidebar.collapsed .nav-item-left {
+  justify-content: center;
+}
+
+aside#app-sidebar.collapsed .sidebar-ecosystem-bar {
+  justify-content: center;
+  padding-left: 0;
+  padding-right: 0;
+}
+
+.nav-shortcut-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  opacity: 0.75;
+}
+
+.sidebar-ecosystem-bar {
+  margin-top: 8px;
+  padding: 10px 6px 0;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.ecosystem-dots {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.eco-dot-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  background: transparent;
+  border: none;
+  color: var(--text-muted);
+  font-size: 10.5px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  padding: 2px 3px;
+  border-radius: 5px;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.eco-dot-btn:hover {
+  color: var(--gold-sand);
+  background: rgba(196, 155, 89, 0.08);
+}
+
+.eco-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--text-muted);
+  transition: background 0.25s ease, box-shadow 0.25s ease;
+}
+
+.eco-dot.online {
+  background: var(--accent-green);
+  box-shadow: 0 0 8px rgba(34, 197, 94, 0.55);
+}
+
+.eco-dot.warn {
+  background: var(--accent-amber);
+  box-shadow: 0 0 8px rgba(245, 158, 11, 0.45);
+}
+
+.eco-help-btn {
+  width: 22px;
+  height: 22px;
+  border-radius: 6px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-subtle);
+  color: var(--gold-sand);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  font-weight: 600;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s var(--ease-fast);
+}
+
+.eco-help-btn:hover {
+  border-color: var(--gold-primary);
+  color: var(--gold-light);
+  background: var(--bg-pill-active);
+  transform: translateY(-1px);
+}
+
+/* Badge de Saúde do Cofre com cor semântica real */
+.health-badge {
+  font-family: var(--font-mono);
+  font-weight: 700;
+  transition: color 0.25s ease, background 0.25s ease, border-color 0.25s ease;
+}
+
+.health-badge.status-good {
+  background: rgba(34, 197, 94, 0.14) !important;
+  color: var(--accent-green) !important;
+  border: 1px solid rgba(34, 197, 94, 0.35) !important;
+}
+
+.health-badge.status-warn {
+  background: rgba(245, 158, 11, 0.14) !important;
+  color: var(--accent-amber) !important;
+  border: 1px solid rgba(245, 158, 11, 0.38) !important;
+}
+
+.health-badge.status-danger {
+  background: rgba(239, 68, 68, 0.15) !important;
+  color: var(--accent-red) !important;
+  border: 1px solid rgba(239, 68, 68, 0.38) !important;
+}
+
+/* ---------- Tela de Desbloqueio Desert Gold 3.0 ---------- */
+.auth-overlay {
+  overflow: hidden;
+}
+
+.auth-ambient-glow {
+  position: absolute;
+  width: 580px;
+  height: 580px;
+  border-radius: 50%;
+  background: radial-gradient(circle, rgba(196, 155, 89, 0.14) 0%, rgba(10, 9, 6, 0) 68%);
+  pointer-events: none;
+  z-index: 0;
+}
+
+.auth-top-strip {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 60px;
+  padding: 0 28px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  z-index: 2;
+}
+
+.auth-offline-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.auth-version-pill {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--gold-primary);
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-card);
+}
+
+.auth-panel-wrap {
+  position: relative;
+  z-index: 1;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 16px;
+  animation: authCardIn 0.45s var(--ease-smooth) both;
+}
+
+@keyframes authCardIn {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.98);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.auth-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  margin-bottom: 6px;
+}
+
+.auth-file-tag {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+}
+
+.auth-crypto-strip {
+  margin-top: 20px;
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.6px;
+  color: var(--text-muted);
+}
+
+.auth-crypto-sep {
+  color: var(--gold-bronze);
+}
+
+.auth-restore-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  background: transparent;
+  border: none;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-family: var(--font-sans);
+  cursor: pointer;
+  padding: 6px 12px;
+  border-radius: 8px;
+  transition: color 0.2s ease, background 0.2s ease;
+}
+
+.auth-restore-link:hover {
+  color: var(--gold-light);
+  background: rgba(196, 155, 89, 0.08);
+}
+
+/* ---------- Filtros Quentes (Zero Borda Branca Fria) ---------- */
+.filter-pill {
+  background: var(--bg-pill) !important;
+  border: 1px solid var(--border-card) !important;
+  color: var(--text-secondary) !important;
+  transition: all 0.22s var(--ease-fast) !important;
+}
+
+.filter-pill:hover {
+  border-color: var(--border-card-hover) !important;
+  color: var(--gold-light) !important;
+  background: var(--bg-card-hover) !important;
+  transform: translateY(-1px);
+}
+
+.filter-pill.active {
+  background: var(--bg-pill-active) !important;
+  border-color: var(--gold-primary) !important;
+  color: var(--gold-light) !important;
+  box-shadow: 0 0 14px rgba(196, 155, 89, 0.14);
+}
+
+.filter-pill-count {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-muted);
+  margin-left: 2px;
+}
+
+.filter-pill.active .filter-pill-count {
+  color: var(--gold-primary);
+}
+
+.pill-risk-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  display: inline-block;
+}
+
+.pill-risk-dot.red {
+  background: var(--accent-red);
+  box-shadow: 0 0 6px rgba(239, 68, 68, 0.6);
+}
+
+/* ---------- Cabeçalho da Lista Compacta ---------- */
+.list-table-header {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.45fr) minmax(170px, 1.15fr) minmax(140px, 0.9fr) 170px;
+  align-items: center;
+  gap: 14px;
+  padding: 10px 38px 8px;
+  border-bottom: 1px solid var(--border-subtle);
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 1.2px;
+  text-transform: uppercase;
+  color: var(--text-muted);
+}
+
+.list-table-header .lth-actions {
+  text-align: right;
+}
+
+/* ---------- Cards Uniformes (Grade) — Fim da Fadiga de Dourado ---------- */
+.credential-card {
+  min-height: 164px;
+  transition: transform 0.24s var(--ease-smooth), border-color 0.24s var(--ease-smooth), background 0.24s var(--ease-smooth), box-shadow 0.24s var(--ease-smooth) !important;
+}
+
+.credential-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--border-card-hover);
+  box-shadow: 0 10px 26px rgba(0, 0, 0, 0.35);
+}
+
+.credential-card.selected {
+  border-color: var(--gold-primary);
+  background: var(--bg-card-hover);
+  box-shadow: 0 0 0 1px rgba(196, 155, 89, 0.28), 0 10px 28px rgba(0, 0, 0, 0.4);
+}
+
+/* Botão Copiar Senha em repouso = bronze fosco; no hover/selecionado = ouro sólido */
+.credential-card .btn-copy-primary,
+.credential-row .btn-copy-primary {
+  background: rgba(196, 155, 89, 0.11);
+  border: 1px solid rgba(196, 155, 89, 0.30);
+  color: var(--gold-light);
+  padding: 6px 12px;
+  border-radius: 8px;
+  font-size: 12px;
+  font-weight: 600;
+  font-family: var(--font-sans);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.22s var(--ease-smooth);
+}
+
+.credential-card:hover .btn-copy-primary,
+.credential-card.selected .btn-copy-primary,
+.credential-row:hover .btn-copy-primary,
+.credential-row.selected .btn-copy-primary {
+  background: linear-gradient(135deg, #d4ad6c 0%, #b58a47 100%);
+  border-color: transparent;
+  color: #0a0906;
+  box-shadow: 0 4px 14px rgba(196, 155, 89, 0.26);
+}
+
+.credential-card .card-secondary-reveal {
+  opacity: 0.38;
+  transition: opacity 0.22s var(--ease-fast), transform 0.22s var(--ease-fast);
+}
+
+.credential-card:hover .card-secondary-reveal,
+.credential-card.selected .card-secondary-reveal {
+  opacity: 1;
+}
+
+.card-note-indicator {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 7px;
+  border-radius: 6px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-subtle);
+  color: var(--gold-sand);
+  font-size: 10px;
+  flex-shrink: 0;
+}
+
+/* ---------- Lista Compacta v3.0 ---------- */
+.cards-grid.view-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.credential-row {
+  display: grid;
+  grid-template-columns: minmax(220px, 1.45fr) minmax(170px, 1.15fr) minmax(140px, 0.9fr) 170px;
+  align-items: center;
+  gap: 14px;
+  min-height: 56px;
+  padding: 9px 16px;
+  border-radius: 10px;
+  background: var(--bg-card);
+  border: 1px solid var(--border-subtle);
+  transition: transform 0.22s var(--ease-smooth), background 0.22s var(--ease-fast), border-color 0.22s var(--ease-fast), box-shadow 0.22s var(--ease-fast) !important;
+}
+
+.credential-row:hover {
+  background: var(--bg-card-hover);
+  border-color: var(--border-card-hover);
+  transform: translateX(3px);
+}
+
+.credential-row.selected {
+  background: var(--bg-card-hover);
+  border-color: var(--gold-primary);
+  box-shadow: inset 3px 0 0 var(--gold-primary), 0 6px 20px rgba(0, 0, 0, 0.32);
+}
+
+.row-col-actions {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 6px;
+}
+
+/* ---------- Inspector Lateral Integrado (Docked + Transição Suave) ---------- */
+.drawer-backdrop {
+  position: fixed;
+  inset: 0;
+  z-index: 900;
+  background: rgba(5, 4, 3, 0);
+  backdrop-filter: blur(0px);
+  pointer-events: none;
+  visibility: hidden;
+  transition: background 0.32s var(--ease-smooth), backdrop-filter 0.32s var(--ease-smooth), visibility 0.32s ease;
+}
+
+.drawer-backdrop.active {
+  visibility: visible;
+  pointer-events: auto;
+  background: rgba(5, 4, 3, 0.56);
+  backdrop-filter: blur(3px);
+}
+
+.detail-drawer {
+  position: fixed;
+  top: 0;
+  right: 0;
+  bottom: 0;
+  width: var(--inspector-width);
+  max-width: 92vw;
+  background: #100e0a;
+  border-left: 1px solid var(--border-card);
+  box-shadow: -16px 0 42px rgba(0, 0, 0, 0.55);
+  transform: translateX(104%);
+  opacity: 0;
+  pointer-events: auto;
+  transition: transform 0.36s var(--ease-smooth), opacity 0.28s var(--ease-smooth);
+}
+
+.drawer-backdrop.active .detail-drawer {
+  transform: translateX(0);
+  opacity: 1;
+}
+
+/* Em telas largas (>= 1200px), Inspector vira Docked sem escurecer o cofre! */
+@media (min-width: 1200px) {
+  body.inspector-open .app-content {
+    margin-right: var(--inspector-width);
+  }
+
+  .drawer-backdrop.active {
+    background: transparent;
+    backdrop-filter: none;
+    pointer-events: none;
+  }
+
+  .drawer-backdrop.active .detail-drawer {
+    pointer-events: auto;
+    box-shadow: -8px 0 32px rgba(0, 0, 0, 0.35);
+  }
+}
+
+/* Animação suave ao trocar de credencial dentro do Inspector */
+.drawer-body.drawer-animating {
+  animation: drawerContentIn 0.28s var(--ease-smooth) both;
+}
+
+@keyframes drawerContentIn {
+  from {
+    opacity: 0;
+    transform: translateX(10px);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+/* Notas Protegidas no Inspector (H5 - Anti shoulder-surfing) */
+.drawer-notes-masked {
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-muted);
+  letter-spacing: 1px;
+}
+
+.drawer-notes-hint {
+  font-family: var(--font-sans);
+  letter-spacing: 0;
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 6px;
+}
+
+/* ---------- Transições Suaves em Modais e Command Palette ---------- */
+.modal-backdrop {
+  transition: opacity 0.24s var(--ease-fast), visibility 0.24s ease;
+}
+
+.modal-backdrop .modal-content {
+  transform: translateY(10px) scale(0.97);
+  opacity: 0;
+  transition: transform 0.28s var(--ease-smooth), opacity 0.22s var(--ease-fast);
+}
+
+.modal-backdrop.active .modal-content {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+
+.palette-backdrop .command-palette {
+  transform: translateY(-10px) scale(0.97);
+  opacity: 0;
+  transition: transform 0.24s var(--ease-smooth), opacity 0.2s var(--ease-fast);
+}
+
+.palette-backdrop.active .command-palette {
+  transform: translateY(0) scale(1);
+  opacity: 1;
+}
+
+/* ---------- Auditoria & Saúde do Cofre v3.0 ---------- */
+.health-header-actions {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.health-hero-row {
+  display: grid;
+  grid-template-columns: 1fr 310px;
+  gap: 16px;
+  margin-bottom: 18px;
+}
+
+@media (max-width: 1100px) {
+  .health-hero-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+.health-hero-row .health-score-card {
+  margin-bottom: 0;
+}
+
+.health-hero-cta {
+  flex-shrink: 0;
+  margin-left: auto;
+}
+
+.health-entropy-card {
+  background: var(--bg-card);
+  border: 1px solid var(--border-card);
+  border-radius: var(--radius-lg);
+  padding: 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.health-entropy-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.health-entropy-kicker {
+  font-size: 10.5px;
+  font-weight: 600;
+  letter-spacing: 1.1px;
+  color: var(--text-muted);
+}
+
+.health-entropy-val-row {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+}
+
+.health-entropy-num {
+  font-family: var(--font-brand);
+  font-size: 26px;
+  font-weight: 700;
+  color: var(--gold-light);
+}
+
+.health-entropy-unit {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-secondary);
+}
+
+.health-entropy-segmented {
+  height: 6px;
+  border-radius: 4px;
+  background: var(--bg-input);
+  overflow: hidden;
+  display: flex;
+  gap: 2px;
+}
+
+.health-seg {
+  height: 100%;
+  transition: width 0.6s var(--ease-smooth);
+}
+
+.health-seg.strong { background: var(--accent-green); }
+.health-seg.mod { background: var(--accent-amber); }
+.health-seg.weak { background: var(--accent-red); }
+
+.health-entropy-caption {
+  font-size: 11px;
+  color: var(--text-muted);
+  line-height: 1.4;
+}
+
+.health-metric-track {
+  width: 100%;
+  height: 3px;
+  border-radius: 2px;
+  background: var(--bg-input);
+  overflow: hidden;
+  margin-top: 10px;
+}
+
+.health-metric-bar {
+  height: 100%;
+  border-radius: 2px;
+  transition: width 0.65s var(--ease-smooth);
+}
+
+.health-action-row {
+  transition: transform 0.22s var(--ease-smooth), border-color 0.22s ease, background 0.22s ease;
+}
+
+.health-action-row:hover {
+  transform: translateX(3px);
+  border-color: var(--border-card-hover);
+}
+
+/* ---------- Modal de Atalhos (?) & Toast Undo ---------- */
+.shortcuts-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.shortcut-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 10px 12px;
+  border-radius: 8px;
+  background: var(--bg-input);
+  border: 1px solid var(--border-subtle);
+  font-size: 12.5px;
+  color: var(--text-secondary);
+}
+
+.shortcut-row kbd {
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--gold-light);
+  background: var(--bg-pill);
+  border: 1px solid var(--border-card);
+  border-radius: 6px;
+  padding: 3px 8px;
+}
+
+.empty-actions-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.toast-undo-btn {
+  background: rgba(196, 155, 89, 0.16);
+  border: 1px solid rgba(196, 155, 89, 0.45);
+  color: var(--gold-light);
+  font-size: 11px;
+  font-weight: 600;
+  padding: 3px 9px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.toast-undo-btn:hover {
+  background: var(--gold-primary);
+  color: #0a0906;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Oculta monograma suavemente quando o favicon oficial do site carrega */
+.service-badge.has-logo .service-initials {
+  opacity: 0;
+}
+
+.row-col-service .service-badge .service-logo {
+  width: 20px;
+  height: 20px;
+}
+
+.drawer-badge .service-logo {
+  width: 28px;
+  height: 28px;
+}
+
+/* Botão rápido de Logos oficiais na barra superior */
+.btn-favicon-toggle {
+  height: 34px;
+  padding: 0 11px;
+  border-radius: 8px;
+  background: var(--bg-pill);
+  border: 1px solid var(--border-subtle);
+  color: var(--text-muted);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-fast);
+}
+
+.btn-favicon-toggle:hover {
+  border-color: var(--border-card-hover);
+  color: var(--gold-light);
+  background: var(--bg-card-hover);
+}
+
+.btn-favicon-toggle.active {
+  background: var(--bg-pill-active);
+  border-color: var(--gold-primary);
+  color: var(--gold-light);
+  box-shadow: 0 0 12px rgba(196, 155, 89, 0.14);
+}

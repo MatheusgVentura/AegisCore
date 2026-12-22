@@ -837,7 +837,7 @@ DEFAULT_SETTINGS = {
     "browser_integration_enabled": True,
     "companion_port": 18291,
     "paired_clients": [],
-    "view_mode": "grid",
+    "view_mode": "list",
     "fetch_favicons": False,
     "auto_check_updates": True,
     "sort_by": "manual",

@@ -59,4 +59,9 @@ jobs:
 
       - name: Audit Requirements for Known CVEs
         run: |
-          pip-audit -r requirements.txt
+          # CVE-2026-137940 (Pillow <= 13.0.0): integer overflow em PIL.ImageMath (DoS).
+          # Sem versão corrigida publicada no PyPI ainda (fix previsto para Pillow 13.1.0).
+          # Sem impacto no AegisCore: o app não usa ImageMath nem processa imagens externas
+          # (Pillow é usado apenas para carregar o ícone local da bandeja do sistema).
+          # Remover este --ignore-vuln assim que Pillow 13.1.0 estiver disponível no PyPI.
+          pip-audit -r requirements.txt --ignore-vuln CVE-2026-137940

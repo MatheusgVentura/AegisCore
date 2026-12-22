@@ -669,7 +669,7 @@ def test_v210_settings_view_mode_and_offline_favicons(tmp_path):
 
     # Padrões seguros v2.1.0 (100% offline por padrão, visualização em grade)
     defaults = vault_core.carregar_configuracoes(settings_path)
-    assert defaults["view_mode"] == "grid"
+    assert defaults["view_mode"] == "list"
     assert defaults["fetch_favicons"] is False
 
     # Atualiza para lista compacta e ativa favicons externos

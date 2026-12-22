@@ -15,10 +15,15 @@
       
       <!-- Brand AegisCore com o Escudo Geométrico -->
       <div class="aegis-brand">
+        <button type="button" class="btn-sidebar-collapse" id="btn-toggle-sidebar" title="Recolher/Expandir barra lateral (Ctrl+B)" aria-label="Recolher barra lateral">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+            <rect x="3" y="3" width="18" height="18" rx="2"/><line x1="9" y1="3" x2="9" y2="21"/>
+          </svg>
+        </button>
         <img src="logo.png" class="aegis-logo-img" alt="AegisCore">
         <div class="aegis-brand-text">
           <div class="aegis-title">AegisCore</div>
-          <div class="aegis-subtitle" id="sidebar-app-version">Vault Engine • v2.2.2</div>
+          <div class="aegis-subtitle" id="sidebar-app-version">Vault Engine • v3.0.0</div>
         </div>
       </div>
 
@@ -120,6 +125,22 @@
           </svg>
           <span>Bloquear cofre</span>
         </div>
+        <span class="nav-shortcut-hint">Ctrl L</span>
+      </div>
+
+      <!-- Mini Status Bar do Ecossistema (H1 & H10) -->
+      <div class="sidebar-ecosystem-bar">
+        <div class="ecosystem-dots">
+          <button type="button" class="eco-dot-btn" id="eco-status-ext" title="Status da Extensão Companion (clique para configurar)">
+            <span class="eco-dot" id="eco-dot-ext"></span>
+            <span>Extensão</span>
+          </button>
+          <button type="button" class="eco-dot-btn" id="eco-status-backup" title="Status do Backup Automático (clique para configurar)">
+            <span class="eco-dot" id="eco-dot-backup"></span>
+            <span>Backup</span>
+          </button>
+        </div>
+        <button type="button" class="eco-help-btn" id="btn-open-shortcuts" title="Atalhos de teclado (?)">?</button>
       </div>
     </div>
   </aside>
@@ -129,34 +150,58 @@
 
     <!-- Telas de Autenticação (Overlay) -->
     <div class="auth-overlay" id="auth-view">
+      <div class="auth-ambient-glow" aria-hidden="true"></div>
+      <div class="auth-top-strip">
+        <div class="auth-offline-pill">
+          <span class="eco-dot online"></span>
+          <span>100% Offline • Zero Telemetria</span>
+        </div>
+        <div class="auth-version-pill" id="auth-version-tag">AegisCore v3.0.0</div>
+      </div>
       
       <!-- Painel de Desbloqueio -->
-      <div class="auth-panel" id="panel-unlock">
-        <img src="logo.png" class="auth-panel-logo" alt="AegisCore">
-        <div class="auth-title">AegisCore</div>
-        <div class="auth-subtitle">Insira sua senha mestra para descriptografar o cofre.</div>
+      <div class="auth-panel-wrap" id="panel-unlock-wrap">
+        <div class="auth-panel" id="panel-unlock">
+          <img src="logo.png" class="auth-panel-logo" alt="AegisCore">
+          <div class="auth-title">AegisCore</div>
+          <div class="auth-subtitle">Insira sua senha mestra para descriptografar o cofre.</div>
 
-        <form id="unlock-form" onsubmit="return false;">
-          <div class="form-field">
-            <label class="field-label">Senha Mestra do Cofre</label>
-            <div class="field-input-box">
-              <input type="password" id="input-unlock-pass" class="input-styled" placeholder="Digite sua senha mestra..." autofocus autocomplete="off">
-              <button type="button" class="btn-icon-btn" id="btn-toggle-unlock-pass" style="position: absolute; right: 6px;">
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
-              </button>
+          <form id="unlock-form" onsubmit="return false;">
+            <div class="form-field">
+              <div class="auth-label-row">
+                <label class="field-label" style="margin-bottom: 0;">Senha Mestra do Cofre</label>
+                <span class="auth-file-tag">vault.enc</span>
+              </div>
+              <div class="field-input-box">
+                <input type="password" id="input-unlock-pass" class="input-styled" placeholder="Digite sua senha mestra..." autofocus autocomplete="off">
+                <button type="button" class="btn-icon-btn" id="btn-toggle-unlock-pass" style="position: absolute; right: 6px;">
+                  <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
+                </button>
+              </div>
             </div>
+            <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; padding: 12px;" id="btn-submit-unlock">
+              Desbloquear Cofre
+            </button>
+          </form>
+          <div class="auth-error-box" id="unlock-error"></div>
+          <div class="auth-notice-box" id="unlock-auto-notice" style="display: none;">
+            <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink: 0;">
+              <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
+            </svg>
+            <span id="unlock-auto-notice-text">Cofre bloqueado automaticamente por inatividade.</span>
           </div>
-          <button type="submit" class="btn-primary" style="width: 100%; justify-content: center; padding: 11px;" id="btn-submit-unlock">
-            Desbloquear Cofre
-          </button>
-        </form>
-        <div class="auth-error-box" id="unlock-error"></div>
-        <div class="auth-notice-box" id="unlock-auto-notice" style="display: none;">
-          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="flex-shrink: 0;">
-            <circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/>
-          </svg>
-          <span id="unlock-auto-notice-text">Cofre bloqueado automaticamente por inatividade.</span>
+          <div class="auth-crypto-strip">
+            <span>ARGON2ID 64MB</span>
+            <span class="auth-crypto-sep">•</span>
+            <span>AES-256-GCM</span>
+            <span class="auth-crypto-sep">•</span>
+            <span>LOCAL ONLY</span>
+          </div>
         </div>
+        <button type="button" class="auth-restore-link" id="btn-restore-vault-unlock">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+          Restaurar backup criptografado (vault.enc)
+        </button>
       </div>
 
       <!-- Painel de Inicialização -->
@@ -225,16 +270,31 @@
           </div>
 
           <div class="toolbar-actions">
+            <button type="button" class="btn-favicon-toggle" id="btn-toggle-favicons" title="Carregar logos oficiais dos sites (Ativar/Desativar)">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <rect x="3" y="3" width="18" height="18" rx="2" ry="2"/><circle cx="8.5" cy="8.5" r="1.5"/><polyline points="21 15 16 10 5 21"/>
+              </svg>
+              <span id="btn-toggle-favicons-label">Logos</span>
+            </button>
+
+            <select id="select-sort-by" class="sort-select" title="Ordenação das credenciais">
+              <option value="manual">Ordem manual</option>
+              <option value="name_asc">Nome (A → Z)</option>
+              <option value="name_desc">Nome (Z → A)</option>
+              <option value="recent">Mais recentes</option>
+              <option value="favorites">Favoritos primeiro</option>
+            </select>
+
             <div class="view-switcher" role="group" aria-label="Modo de visualização">
-              <button type="button" class="view-switch-btn active" id="btn-view-grid" data-view="grid" title="Visualização em Grade">
-                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-                  <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
-                </svg>
-              </button>
-              <button type="button" class="view-switch-btn" id="btn-view-list" data-view="list" title="Visualização em Lista Compacta">
+              <button type="button" class="view-switch-btn active" id="btn-view-list" data-view="list" title="Visualização em Lista Compacta (Padrão)">
                 <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
                   <line x1="8" y1="6" x2="21" y2="6"/><line x1="8" y1="12" x2="21" y2="12"/><line x1="8" y1="18" x2="21" y2="18"/>
                   <line x1="3" y1="6" x2="3.01" y2="6"/><line x1="3" y1="12" x2="3.01" y2="12"/><line x1="3" y1="18" x2="3.01" y2="18"/>
+                </svg>
+              </button>
+              <button type="button" class="view-switch-btn" id="btn-view-grid" data-view="grid" title="Visualização em Grade">
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                  <rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/>
                 </svg>
               </button>
             </div>
@@ -246,57 +306,35 @@
           </div>
         </div>
 
-        <!-- Barra de Filtros (Tópicos) -->
+        <!-- Barra de Filtros de Auditoria Rápida (Zero duplicação com a Sidebar) -->
         <div class="filter-bar">
           <div class="filter-pills-group">
             <div class="filter-pill active" data-filter="all">
-              <span>Todas as credenciais</span>
-            </div>
-            <div class="filter-pill" data-filter="favorites">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
-              </svg>
-              <span>Favoritos</span>
-            </div>
-            <div class="filter-pill" data-filter="totp">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <circle cx="7.5" cy="15.5" r="4.5"/>
-                <path d="m11 12 8.5-8.5M16 7l2 2M18 5l2 2"/>
-              </svg>
-              <span>Com 2FA / TOTP</span>
+              <span>Todos</span>
+              <span class="filter-pill-count" id="pill-count-all">0</span>
             </div>
             <div class="filter-pill" data-filter="weak">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="#e5a962" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/>
-                <line x1="12" y1="9" x2="12" y2="13"/>
-                <line x1="12" y1="17" x2="12.01" y2="17"/>
-              </svg>
-              <span>Senhas vulneráveis</span>
+              <span class="pill-risk-dot red"></span>
+              <span>Vulneráveis</span>
+              <span class="filter-pill-count" id="pill-count-weak">0</span>
             </div>
             <div class="filter-pill" data-filter="reused">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/>
-                <path d="M21 3v5h-5"/>
-                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/>
-                <path d="M3 21v-5h5"/>
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/>
+                <path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M3 21v-5h5"/>
               </svg>
-              <span>Senhas reutilizadas</span>
+              <span>Reutilizadas</span>
+              <span class="filter-pill-count" id="pill-count-reused">0</span>
             </div>
             <div class="filter-pill" data-filter="sem_totp">
-              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+              <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
                 <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/>
               </svg>
               <span>Sem 2FA</span>
+              <span class="filter-pill-count" id="pill-count-sem-totp">0</span>
             </div>
           </div>
           <div class="filter-bar-right">
-            <select id="select-sort-by" class="sort-select" title="Ordenação das credenciais">
-              <option value="manual">Ordem manual</option>
-              <option value="name_asc">Nome (A → Z)</option>
-              <option value="name_desc">Nome (Z → A)</option>
-              <option value="recent">Mais recentes</option>
-              <option value="favorites">Favoritos primeiro</option>
-            </select>
             <div class="results-counter" id="results-counter">0 credenciais</div>
           </div>
         </div>
@@ -312,18 +350,29 @@
           <button type="button" class="btn-secondary trash-empty-btn" id="btn-empty-trash">Esvaziar Lixeira</button>
         </div>
 
+        <!-- Cabeçalho da Tabela (visível apenas no Modo Lista Compacta) -->
+        <div class="list-table-header" id="list-table-header" style="display: none;">
+          <span class="lth-service">Serviço</span>
+          <span class="lth-user">Usuário / E-mail</span>
+          <span class="lth-meta">Pasta & Status</span>
+          <span class="lth-actions">Ações</span>
+        </div>
+
         <!-- Viewport de Cards -->
         <div class="main-viewport">
-          <div class="cards-grid" id="cards-container">
+          <div class="cards-grid view-list" id="cards-container">
             <!-- Renderizado via JavaScript -->
           </div>
 
-          <!-- Estado Vazio -->
+          <!-- Estado Vazio Contextual (H3) -->
           <div class="empty-state" id="empty-state" style="display: none;">
             <img src="logo.png" class="empty-logo" alt="AegisCore">
-            <div class="empty-title">Nenhuma credencial encontrada</div>
-            <div class="empty-desc">Adicione sua primeira credencial ao AegisCore para mantê-la protegida localmente.</div>
-            <button class="btn-secondary" id="btn-empty-add">Adicionar credencial</button>
+            <div class="empty-title" id="empty-state-title">Nenhuma credencial encontrada</div>
+            <div class="empty-desc" id="empty-state-desc">Adicione sua primeira credencial ao AegisCore para mantê-la protegida localmente.</div>
+            <div class="empty-actions-row">
+              <button class="btn-secondary" id="btn-empty-clear-filters" style="display: none;">Limpar filtros</button>
+              <button class="btn-primary" id="btn-empty-add">Adicionar credencial</button>
+            </div>
           </div>
         </div>
       </div>
@@ -334,75 +383,111 @@
         <div class="health-header-row">
           <div class="health-header-left">
             <div class="health-main-title">Auditoria & Saúde do Cofre</div>
-            <div class="health-main-subtitle">Análise contínua de entropia criptográfica, reutilização de credenciais e cobertura multifator (2FA).</div>
+            <div class="health-main-subtitle">Análise local em tempo real de entropia criptográfica, reutilização de credenciais e cobertura 2FA.</div>
           </div>
-          <button type="button" class="btn-secondary" id="btn-back-to-credentials">
-            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
-              <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
-            </svg>
-            Voltar às credenciais
-          </button>
+          <div class="health-header-actions">
+            <button type="button" class="btn-secondary" id="btn-health-refresh" title="Reavaliar segurança do cofre">
+              <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2">
+                <polyline points="23 4 23 10 17 10"/><path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+              </svg>
+              Reavaliar
+            </button>
+            <button type="button" class="btn-secondary" id="btn-back-to-credentials">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+                <line x1="19" y1="12" x2="5" y2="12"/><polyline points="12 19 5 12 12 5"/>
+              </svg>
+              Voltar às credenciais
+            </button>
+          </div>
         </div>
 
         <!-- Conteúdo Rolável do Dashboard de Saúde -->
         <div class="health-dashboard-scroll">
           
-          <!-- Card de Pontuação Executiva -->
-          <div class="health-score-card">
-            <div class="health-score-circle" id="health-circle-bg">
-              <span id="health-score-val">100</span>
-              <span class="health-score-label">/ 100</span>
+          <!-- Linha Hero: Pontuação Executiva + Entropia Média -->
+          <div class="health-hero-row">
+            <div class="health-score-card">
+              <div class="health-score-circle" id="health-circle-bg">
+                <span id="health-score-val">100</span>
+                <span class="health-score-label">/ 100</span>
+              </div>
+              <div class="health-score-info">
+                <div class="health-score-title" id="health-score-title">Status: Excelente (Alta Resiliência)</div>
+                <div class="health-score-desc" id="health-score-desc">Seu cofre apresenta alta resiliência criptográfica, baixa superfície de ataque e boa cobertura de autenticação multifator.</div>
+              </div>
+              <button type="button" class="btn-primary health-hero-cta" id="btn-health-primary-fix" style="display: none;">
+                Corrigir Vulnerável
+              </button>
             </div>
-            <div class="health-score-info">
-              <div class="health-score-title" id="health-score-title">Status: Excelente (Alta Resiliência)</div>
-              <div class="health-score-desc" id="health-score-desc">Seu cofre apresenta alta resiliência criptográfica, baixa superfície de ataque e boa cobertura de autenticação multifator.</div>
+
+            <div class="health-entropy-card">
+              <div class="health-entropy-top">
+                <span class="health-entropy-kicker">ENTROPIA MÉDIA</span>
+                <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2">
+                  <rect x="4" y="4" width="16" height="16" rx="2"/><rect x="9" y="9" width="6" height="6"/><line x1="9" y1="1" x2="9" y2="4"/><line x1="15" y1="1" x2="15" y2="4"/><line x1="9" y1="20" x2="9" y2="23"/><line x1="15" y1="20" x2="15" y2="23"/>
+                </svg>
+              </div>
+              <div class="health-entropy-val-row">
+                <span class="health-entropy-num" id="health-avg-entropy-val">0</span>
+                <span class="health-entropy-unit">bits</span>
+              </div>
+              <div class="health-entropy-segmented">
+                <div class="health-seg strong" id="health-seg-strong" style="width: 100%;"></div>
+                <div class="health-seg mod" id="health-seg-mod" style="width: 0%;"></div>
+                <div class="health-seg weak" id="health-seg-weak" style="width: 0%;"></div>
+              </div>
+              <div class="health-entropy-caption" id="health-entropy-caption">Adicione credenciais para calcular a resistência offline.</div>
             </div>
           </div>
 
-          <!-- Grid de Métricas (4 caixas uniformes) -->
+          <!-- Grid de Métricas (4 caixas uniformes com barra de progresso) -->
           <div class="health-metrics-grid">
             <div class="health-metric-box" id="card-metric-strong" title="Clique para filtrar senhas fortes">
               <div class="health-metric-top">
                 <span class="health-metric-icon" style="color: var(--accent-green);">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
                 </span>
                 <span class="health-metric-val" id="health-metric-strong-ratio">0 / 0</span>
               </div>
               <div class="health-metric-label">Senhas Fortes</div>
               <div class="health-metric-detail">Alta entropia (&ge; 60 bits)</div>
+              <div class="health-metric-track"><div class="health-metric-bar" id="health-bar-strong" style="background: var(--accent-green); width: 0%;"></div></div>
             </div>
 
             <div class="health-metric-box" id="card-metric-totp" title="Clique para filtrar contas com 2FA ativo">
               <div class="health-metric-top">
-                <span class="health-metric-icon" style="color: #06b6d4;">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
+                <span class="health-metric-icon" style="color: var(--gold-primary);">
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="5" y="2" width="14" height="20" rx="2" ry="2"/><line x1="12" y1="18" x2="12.01" y2="18"/></svg>
                 </span>
                 <span class="health-metric-val" id="health-metric-totp-ratio">0 / 0</span>
               </div>
               <div class="health-metric-label">Adoção de 2FA</div>
               <div class="health-metric-detail">Protegidas por token TOTP</div>
+              <div class="health-metric-track"><div class="health-metric-bar" id="health-bar-totp" style="background: var(--gold-primary); width: 0%;"></div></div>
             </div>
 
             <div class="health-metric-box" id="card-metric-weak" title="Clique para filtrar senhas vulneráveis">
               <div class="health-metric-top">
                 <span class="health-metric-icon" style="color: var(--accent-red);">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M10.29 3.86L1.82 18a2 2 0 0 0 1.71 3h16.94a2 2 0 0 0 1.71-3L13.71 3.86a2 2 0 0 0-3.42 0z"/><line x1="12" y1="9" x2="12" y2="13"/><line x1="12" y1="17" x2="12.01" y2="17"/></svg>
                 </span>
                 <span class="health-metric-val" id="health-metric-weak-ratio">0 / 0</span>
               </div>
               <div class="health-metric-label">Senhas Vulneráveis</div>
               <div class="health-metric-detail">Baixa entropia (&lt; 60 bits)</div>
+              <div class="health-metric-track"><div class="health-metric-bar" id="health-bar-weak" style="background: var(--accent-red); width: 0%;"></div></div>
             </div>
 
             <div class="health-metric-box" id="card-metric-reused" title="Clique para filtrar senhas reutilizadas">
               <div class="health-metric-top">
                 <span class="health-metric-icon" style="color: #f59e0b;">
-                  <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="17 1 21 5 17 9"/><path d="M3 11V9a4 4 0 0 1 4-4h14"/><polyline points="7 23 3 19 7 15"/><path d="M21 13v2a4 4 0 0 1-4 4H3"/></svg>
                 </span>
                 <span class="health-metric-val" id="health-metric-reused-ratio">0 / 0</span>
               </div>
               <div class="health-metric-label">Senhas Reutilizadas</div>
               <div class="health-metric-detail">Compartilhadas entre contas</div>
+              <div class="health-metric-track"><div class="health-metric-bar" id="health-bar-reused" style="background: var(--accent-amber); width: 0%;"></div></div>
             </div>
           </div>
 
@@ -923,8 +1008,8 @@
               <span class="badge-tag">Interface</span>
             </label>
             <select id="setting-view-mode" class="input-styled select-styled">
-              <option value="grid" selected>Grade de Cards (Padrão)</option>
-              <option value="list">Lista Compacta (Alta Densidade)</option>
+              <option value="list" selected>Lista Compacta (Padrão v3.0)</option>
+              <option value="grid">Grade de Cards</option>
             </select>
             <span class="field-hint">
               Você também pode alternar instantaneamente pela barra superior ou pela Paleta de Comandos (Ctrl+K).
@@ -934,7 +1019,7 @@
           <div class="form-field">
             <label class="field-label settings-label-row">
               <span>Atualizações do AegisCore</span>
-              <span class="badge-tag" id="settings-version-tag">v2.2.2</span>
+              <span class="badge-tag" id="settings-version-tag">v3.0.0</span>
             </label>
             <label class="checkbox-label" style="margin-top: 6px;">
               <input type="checkbox" id="setting-auto-check-updates" checked>
@@ -1112,7 +1197,32 @@
     </div>
   </div>
 
-  <!-- Toast Notificação com Barra de Progresso -->
+  <!-- Modal: Atalhos de Teclado (?) -->
+  <div class="modal-backdrop" id="modal-shortcuts">
+    <div class="modal-content" style="width: 440px;">
+      <div class="modal-header-row">
+        <div class="modal-heading" style="display: flex; align-items: center; gap: 8px;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2">
+            <rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6.01" y2="8"/><line x1="10" y1="8" x2="10.01" y2="8"/><line x1="14" y1="8" x2="14.01" y2="8"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/>
+          </svg>
+          Atalhos de Teclado
+        </div>
+        <button class="btn-icon-btn" id="btn-close-shortcuts-modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <div class="shortcuts-list">
+        <div class="shortcut-row"><span>Paleta de Comandos & Busca</span><kbd>Ctrl + K</kbd></div>
+        <div class="shortcut-row"><span>Recolher / Expandir Sidebar</span><kbd>Ctrl + B</kbd></div>
+        <div class="shortcut-row"><span>Auto-Type Global (qualquer janela)</span><kbd>Ctrl + Alt + V</kbd></div>
+        <div class="shortcut-row"><span>Bloquear Cofre imediatamente</span><kbd>Ctrl + L</kbd></div>
+        <div class="shortcut-row"><span>Fechar painel / modal</span><kbd>Esc</kbd></div>
+        <div class="shortcut-row"><span>Abrir esta central de atalhos</span><kbd>?</kbd></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notificação com Barra de Progresso e Ação Desfazer -->
   <div class="toast-badge" id="clipboard-toast">
     <div class="toast-main-row">
       <div class="toast-icon">
@@ -1121,6 +1231,7 @@
         </svg>
       </div>
       <div class="toast-text" id="toast-message">Senha copiada com segurança</div>
+      <button type="button" class="toast-undo-btn" id="toast-undo-btn" style="display: none;">Desfazer</button>
       <div class="toast-countdown" id="toast-timer">15s</div>
     </div>
     <div class="toast-progress-track">
