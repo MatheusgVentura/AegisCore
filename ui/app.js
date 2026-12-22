@@ -769,6 +769,97 @@ function showError(element, msg) {
   element.style.display = 'block';
 }
 
+// Biblioteca de Ícones SVG de Serviços 100% Offline (Zero requisições externas)
+function getOfflineServiceSvg(entryOrServico) {
+  const isObj = entryOrServico && typeof entryOrServico === 'object';
+  const haystack = `${isObj ? (entryOrServico.servico || '') : String(entryOrServico || '')} ${isObj ? (entryOrServico.url || '') : ''}`.toLowerCase();
+
+  // Gmail
+  if (haystack.includes('gmail') || haystack.includes('mail.google')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><path d="M20 4H4C2.9 4 2 4.9 2 6V18C2 19.1 2.9 20 4 20H20C21.1 20 22 19.1 22 18V6C22 4.9 21.1 4 20 4Z" fill="#1a1610" stroke="#ea4335" stroke-width="1.4"/><path d="M3 6.5L12 13L21 6.5" stroke="#ea4335" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/><path d="M3 18V7.5L7.5 11V19.5" stroke="#4285f4" stroke-width="2" stroke-linecap="round"/><path d="M21 18V7.5L16.5 11V19.5" stroke="#34a853" stroke-width="2" stroke-linecap="round"/></svg>`;
+  }
+  // GitHub
+  if (haystack.includes('github')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="#f7f3eb"><path d="M12 2C6.48 2 2 6.58 2 12.26c0 4.54 2.87 8.39 6.84 9.75.5.09.68-.22.68-.49 0-.24-.01-.88-.01-1.72-2.78.62-3.37-1.37-3.37-1.37-.45-1.18-1.11-1.5-1.11-1.5-.91-.64.07-.63.07-.63 1 .07 1.53 1.06 1.53 1.06.9 1.57 2.35 1.12 2.92.86.09-.67.35-1.12.63-1.38-2.22-.26-4.56-1.14-4.56-5.08 0-1.12.39-2.04 1.03-2.76-.1-.26-.45-1.3.1-2.72 0 0 .84-.27 2.75 1.05A9.38 9.38 0 0 1 12 6.84c.85 0 1.71.12 2.51.35 1.91-1.32 2.75-1.05 2.75-1.05.55 1.42.2 2.46.1 2.72.64.72 1.03 1.64 1.03 2.76 0 3.95-2.34 4.82-4.57 5.07.36.32.68.94.68 1.9 0 1.37-.01 2.48-.01 2.82 0 .27.18.59.69.49A10.27 10.27 0 0 0 22 12.26C22 6.58 17.52 2 12 2z"/></svg>`;
+  }
+  // Outlook / Microsoft / Hotmail
+  if (haystack.includes('outlook') || haystack.includes('hotmail') || haystack.includes('microsoft') || haystack.includes('office')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="8.5" height="8.5" rx="1.2" fill="#f25022"/><rect x="12.5" y="3" width="8.5" height="8.5" rx="1.2" fill="#7fba00"/><rect x="3" y="12.5" width="8.5" height="8.5" rx="1.2" fill="#00a4ef"/><rect x="12.5" y="12.5" width="8.5" height="8.5" rx="1.2" fill="#ffb900"/></svg>`;
+  }
+  // HackerOne
+  if (haystack.includes('hackerone')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="#f7f3eb"><path d="M5.5 3.5h3.2v17H5.5v-17zm9.8 6.2c1.8 0 3.2 1.4 3.2 3.3v7.5h-3.2v-6.9c0-.9-.5-1.5-1.4-1.5-.9 0-1.6.6-1.6 1.5v6.9H9.1V9.9h3.1v1.3c.7-.9 1.8-1.5 3.1-1.5z"/><circle cx="17.8" cy="5.6" r="2.1" fill="#c49b59"/></svg>`;
+  }
+  // Bugcrowd
+  if (haystack.includes('bugcrowd')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><polygon points="12,2 21,7 21,17 12,22 3,17 3,7" fill="#f26822" fill-opacity="0.18" stroke="#f26822" stroke-width="1.8"/><text x="12" y="15.5" text-anchor="middle" fill="#f26822" font-size="11" font-weight="800" font-family="sans-serif">B</text></svg>`;
+  }
+  // PortSwigger
+  if (haystack.includes('portswigger') || haystack.includes('burp')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="4" fill="#ff6633" fill-opacity="0.16" stroke="#ff6633" stroke-width="1.6"/><path d="M12 5v4l-3.5 3.5H12v2l3.5-3.5H12v8" stroke="#ff6633" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+  // Epic Games / Fortnite
+  if (haystack.includes('epic') || haystack.includes('fortnite')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><path d="M5 3h14a1 1 0 0 1 1 1v12.5L12 21l-8-4.5V4a1 1 0 0 1 1-1z" fill="#f7f3eb" fill-opacity="0.12" stroke="#f7f3eb" stroke-width="1.6"/><text x="12" y="14" text-anchor="middle" fill="#f7f3eb" font-size="9.5" font-weight="800" font-family="sans-serif">EG</text></svg>`;
+  }
+  // Clash of Clans / Supercell
+  if (haystack.includes('clash') || haystack.includes('supercell')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><path d="M12 2.5L4.5 6v6c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6L12 2.5z" fill="#f59e0b" fill-opacity="0.18" stroke="#f59e0b" stroke-width="1.6"/><path d="M9 14.5L15 8.5M13.5 8.5H15v1.5M9.5 11.5l3 3" stroke="#f0e5d1" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+  // Discord
+  if (haystack.includes('discord')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="#7289da"><path d="M19.54 5.33A16.5 16.5 0 0 0 15.4 4c-.18.32-.39.76-.53 1.1a15.3 15.3 0 0 0-5.74 0C8.99 4.76 8.78 4.32 8.6 4a16.4 16.4 0 0 0-4.14 1.33C1.84 9.3 1.13 13.17 1.48 17a16.6 16.6 0 0 0 5.06 2.58c.41-.56.77-1.15 1.08-1.78-.59-.22-1.16-.5-1.7-.82.14-.1.28-.21.41-.32 3.28 1.54 6.84 1.54 10.08 0 .14.11.27.22.41.32-.54.32-1.11.6-1.7.82.31.63.67 1.22 1.08 1.78A16.5 16.5 0 0 0 21.26 17c.42-4.44-.71-8.28-1.72-11.67zM8.52 14.65c-.99 0-1.8-.92-1.8-2.05s.79-2.05 1.8-2.05c1.01 0 1.82.92 1.8 2.05 0 1.13-.79 2.05-1.8 2.05zm6.96 0c-.99 0-1.8-.92-1.8-2.05s.79-2.05 1.8-2.05c1.01 0 1.82.92 1.8 2.05 0 1.13-.79 2.05-1.8 2.05z"/></svg>`;
+  }
+  // Google genérico
+  if (haystack.includes('google')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><path d="M21.35 11.1H12v2.9h5.35c-.24 1.48-1.58 4.34-5.35 4.34-3.22 0-5.85-2.66-5.85-5.94S8.78 6.46 12 6.46c1.83 0 3.06.78 3.76 1.45l2.56-2.47C16.68 3.9 14.55 3 12 3 6.97 3 2.9 7.07 2.9 12.1S6.97 21.2 12 21.2c5.26 0 8.75-3.7 8.75-8.91 0-.6-.07-1.05-.15-1.19z" fill="#4285f4"/></svg>`;
+  }
+  // Steam
+  if (haystack.includes('steam')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#1b2838" stroke="#66c0f4" stroke-width="1.6"/><circle cx="15" cy="9.5" r="2.6" stroke="#f7f3eb" stroke-width="1.6"/><circle cx="9.2" cy="15.2" r="2" stroke="#f7f3eb" stroke-width="1.5"/><line x1="10.8" y1="13.8" x2="13.2" y2="11.3" stroke="#f7f3eb" stroke-width="2" stroke-linecap="round"/></svg>`;
+  }
+  // AWS / Amazon
+  if (haystack.includes('aws') || haystack.includes('amazon')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><path d="M5 15.5c4 2.8 10 2.8 14 0" stroke="#ff9900" stroke-width="2" stroke-linecap="round"/><path d="M17.5 14.8L19.5 15.3L18.8 17.3" stroke="#ff9900" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/><text x="12" y="12.5" text-anchor="middle" fill="#f7f3eb" font-size="8.5" font-weight="800" font-family="sans-serif">AWS</text></svg>`;
+  }
+  // OpenAI / ChatGPT
+  if (haystack.includes('openai') || haystack.includes('chatgpt')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="7.5" stroke="#10a37f" stroke-width="1.8"/><path d="M12 6.5v11M7.2 9.2l9.6 5.6M16.8 9.2l-9.6 5.6" stroke="#10a37f" stroke-width="1.5" stroke-linecap="round"/></svg>`;
+  }
+  // Proton / ProtonMail
+  if (haystack.includes('proton')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><path d="M12 3L4.5 6.5V12c0 4.5 3.2 8 7.5 9.2 4.3-1.2 7.5-4.7 7.5-9.2V6.5L12 3z" fill="#6d4aff" fill-opacity="0.22" stroke="#8b6eff" stroke-width="1.7"/><path d="M9 12.2l2 2 4-4.2" stroke="#f7f3eb" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"/></svg>`;
+  }
+  // Spotify
+  if (haystack.includes('spotify')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><circle cx="12" cy="12" r="9.5" fill="#1db954" fill-opacity="0.2" stroke="#1db954" stroke-width="1.6"/><path d="M7.5 10c3-1 6.5-.8 9.2.6M8.2 13c2.4-.7 5.2-.5 7.4.6M9 15.8c1.8-.5 4-.3 5.6.5" stroke="#1db954" stroke-width="1.7" stroke-linecap="round"/></svg>`;
+  }
+  // Netflix
+  if (haystack.includes('netflix')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><path d="M7 4v16h2.8V10.5L14.2 20H17V4h-2.8v9.5L9.8 4H7z" fill="#e50914"/></svg>`;
+  }
+  // YouTube
+  if (haystack.includes('youtube')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><rect x="2.5" y="5.5" width="19" height="13" rx="3.5" fill="#ff0000" fill-opacity="0.2" stroke="#ff0000" stroke-width="1.6"/><polygon points="10,9.5 15.5,12 10,14.5" fill="#f7f3eb"/></svg>`;
+  }
+  // LinkedIn
+  if (haystack.includes('linkedin')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><rect x="3" y="3" width="18" height="18" rx="3.5" fill="#0a66c2" fill-opacity="0.22" stroke="#0a66c2" stroke-width="1.6"/><text x="12" y="15.5" text-anchor="middle" fill="#60a5fa" font-size="11" font-weight="800" font-family="sans-serif">in</text></svg>`;
+  }
+  // Eldorado.gg
+  if (haystack.includes('eldorado')) {
+    return `<svg class="service-svg-icon" viewBox="0 0 24 24" fill="none"><polygon points="12,3 20,12 12,21 4,12" fill="#c49b59" fill-opacity="0.2" stroke="#d4ad6c" stroke-width="1.6"/><text x="12" y="15" text-anchor="middle" fill="#f0e5d1" font-size="9.5" font-weight="800" font-family="sans-serif">E</text></svg>`;
+  }
+  return '';
+}
+
+function buildServiceBadgeInner(entry, initials) {
+  const offlineSvg = getOfflineServiceSvg(entry);
+  if (offlineSvg) return offlineSvg;
+  const logoUrl = getServiceLogoUrl(entry);
+  return `${logoUrl ? `<img class="service-logo" src="${logoUrl}" alt="${escapeAttr(entry.servico)}" loading="lazy" onerror="this.remove()" />` : ''}<span class="service-initials">${initials}</span>`;
+}
+
 // Descoberta Inteligente de Logo por URL ou Serviço (respeita Modo 100% Offline)
 function getServiceLogoUrl(entryOrServico) {
   if (!state.settings?.fetch_favicons) return '';
@@ -1306,7 +1397,7 @@ function renderCards() {
       .slice(0, 2)
       .toUpperCase();
 
-    const logoUrl = getServiceLogoUrl(entry);
+    const badgeInnerHtml = buildServiceBadgeInner(entry, initials);
     const monogramBg = getServiceMonogramStyle(entry.servico);
     const siteUrl = getServiceUrl(entry);
     const cleanDomain = extractCleanDomain(entry.url || siteUrl);
@@ -1333,8 +1424,7 @@ function renderCards() {
       card.innerHTML = `
         <div class="row-col-service">
           <div class="service-badge" style="background: ${monogramBg};">
-            ${logoUrl ? `<img class="service-logo" src="${logoUrl}" alt="${escapeAttr(entry.servico)}" loading="lazy" onerror="this.remove()" />` : ''}
-            <span class="service-initials">${initials}</span>
+            ${badgeInnerHtml}
           </div>
           <div class="service-info">
             <div class="service-name" title="${escapeHtml(entry.servico)}">${escapeHtml(entry.servico)}</div>
@@ -1390,8 +1480,7 @@ function renderCards() {
           <div class="card-header">
             <div class="card-service">
               <div class="service-badge" style="background: ${monogramBg};">
-                ${logoUrl ? `<img class="service-logo" src="${logoUrl}" alt="${escapeAttr(entry.servico)}" loading="lazy" onerror="this.remove()" />` : ''}
-                <span class="service-initials">${initials}</span>
+                ${badgeInnerHtml}
               </div>
               <div class="service-info">
                 <div class="service-name" title="${escapeHtml(entry.servico)}">${escapeHtml(entry.servico)}</div>
@@ -3062,7 +3151,6 @@ function renderDetailDrawer(animate = false) {
     .join('')
     .slice(0, 2)
     .toUpperCase();
-  const logoUrl = getServiceLogoUrl(entry.servico);
   const monogramBg = getServiceMonogramStyle(entry.servico);
   const siteUrl = getServiceUrl(entry);
   const strength = estimatePasswordStrength(entry.senha, entry.id);
@@ -3074,10 +3162,7 @@ function renderDetailDrawer(animate = false) {
 
   if (badgeEl) {
     badgeEl.style.background = monogramBg;
-    badgeEl.innerHTML = `
-      ${logoUrl ? `<img class="service-logo" src="${logoUrl}" alt="${escapeAttr(entry.servico)}" onerror="this.remove()" />` : ''}
-      <span class="service-initials">${initials}</span>
-    `;
+    badgeEl.innerHTML = buildServiceBadgeInner(entry, initials);
   }
   if (titleEl) titleEl.innerText = entry.servico || 'Sem título';
   if (metaEl) metaEl.innerText = entry.atualizado_em ? `Atualizado em ${entry.atualizado_em}` : (entry.criado_em || 'Protegido localmente');

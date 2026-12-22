@@ -3475,3 +3475,16 @@ aside#app-sidebar.collapsed .sidebar-ecosystem-bar {
     transition-duration: 0.01ms !important;
   }
 }
+
+/* Ícones vetoriais de serviços 100% offline */
+.service-svg-icon {
+  width: 21px;
+  height: 21px;
+  display: block;
+  flex-shrink: 0;
+}
+
+.drawer-badge .service-svg-icon {
+  width: 25px;
+  height: 25px;
+}
