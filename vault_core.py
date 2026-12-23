@@ -89,6 +89,8 @@ def normalizar_cofre(dados_descriptografados: Any) -> list[dict]:
             item = dict(raw_item)
             if "id" not in item or not item.get("id"):
                 item["id"] = uuid.uuid4().hex[:12]
+            raw_type = str(item.get("type") or "login").strip().lower()
+            item["type"] = raw_type if raw_type in ("login", "note") else "login"
             if "servico" not in item or item.get("servico") is None:
                 item["servico"] = ""
             if "usuario" not in item or item.get("usuario") is None:
@@ -157,6 +159,7 @@ def normalizar_cofre(dados_descriptografados: Any) -> list[dict]:
                 info = {}
             lista_migrada.append({
                 "id": uuid.uuid4().hex[:12],
+                "type": "login",
                 "servico": str(servico or ""),
                 "usuario": info.get("usuario", ""),
                 "senha": info.get("senha", ""),
@@ -259,15 +262,153 @@ def salvar_cofre(cofre: list[dict], chave: bytes, salt: bytes, vault_path: str |
             time.sleep(0.05)
 
     # 4. Espelhamento automático criptografado (ex: Google Drive / OneDrive) se configurado
-    if os.path.abspath(vault_path) == os.path.abspath(VAULT_FILE):
-        try:
+    try:
+        abs_vault = os.path.abspath(vault_path)
+        abs_base = os.path.abspath(BASE_DIR)
+        is_managed_vault = os.path.dirname(abs_vault) == abs_base and abs_vault.endswith(".enc")
+        if is_managed_vault:
             cfg = carregar_configuracoes()
             backup_dir = str(cfg.get("auto_backup_dir") or "").strip()
             if backup_dir:
                 espelhar_backup_criptografado(vault_path, backup_dir)
-        except Exception:
-            # Nunca interrompe o salvamento principal se a pasta de nuvem estiver indisponível
-            pass
+    except Exception:
+        # Nunca interrompe o salvamento principal se a pasta de nuvem estiver indisponível
+        pass
+
+
+def alterar_senha_mestra(
+    senha_atual: str,
+    nova_senha: str,
+    vault_path: str | None = None,
+) -> tuple[list[dict], bytes, bytes]:
+    """
+    Valida a senha mestra atual contra o arquivo em disco, deriva nova chave Argon2id
+    com um novo salt aleatório de 16 bytes e re-criptografa o cofre atomicamente.
+    Retorna (cofre, nova_chave, novo_salt).
+    """
+    if not senha_atual or not nova_senha:
+        raise ValueError("Senha atual e nova senha são obrigatórias.")
+
+    if vault_path is None:
+        vault_path = VAULT_FILE
+
+    # Valida senha atual descriptografando o cofre atual do disco
+    cofre, _, _ = carregar_cofre(senha_atual, vault_path=vault_path)
+
+    novo_salt = os.urandom(16)
+    nova_chave = derivar_chave(nova_senha, novo_salt)
+    salvar_cofre(cofre, nova_chave, novo_salt, vault_path=vault_path)
+    return cofre, nova_chave, novo_salt
+
+
+AEGIS_BACKUP_MAGIC = b"AEGIS1"
+
+
+def exportar_backup_aegis(
+    cofre: list[dict],
+    senha_backup: str | None = None,
+    vault_name: str = "Cofre Principal",
+    chave_existente: bytes | None = None,
+    salt_existente: bytes | None = None,
+) -> bytes:
+    """
+    Gera um arquivo binário criptografado portátil (.aegis) usando Argon2id + AES-256-GCM.
+    Formato: [Magic 6B 'AEGIS1'][Salt 16B][Nonce 12B][Ciphertext + Tag GCM 16B].
+    Pode usar uma senha própria de backup ou reutilizar (chave_existente, salt_existente) do cofre.
+    """
+    if senha_backup:
+        salt = os.urandom(16)
+        chave = derivar_chave(senha_backup, salt)
+    elif chave_existente and salt_existente and len(salt_existente) == 16:
+        chave = chave_existente
+        salt = salt_existente
+    else:
+        raise ValueError("Informe uma senha de backup ou uma chave de cofre válida.")
+
+    payload = {
+        "format": "aegis-backup",
+        "version": 1,
+        "exported_at": datetime.now().strftime("%d/%m/%Y %H:%M"),
+        "vault_name": str(vault_name or "Cofre Principal").strip() or "Cofre Principal",
+        "entries": normalizar_cofre(cofre),
+    }
+    conteudo_bytes = json.dumps(payload, ensure_ascii=False, indent=2).encode("utf-8")
+    nonce = os.urandom(12)
+    ciphertext = AESGCM(chave).encrypt(nonce, conteudo_bytes, AEGIS_BACKUP_MAGIC)
+    return AEGIS_BACKUP_MAGIC + salt + nonce + ciphertext
+
+
+def importar_backup_aegis(dados_bytes: bytes, senha_backup: str) -> dict:
+    """
+    Descriptografa e valida um arquivo de backup portátil .aegis.
+    Lança ValueError se o formato for inválido ou InvalidTag se a senha estiver incorreta.
+    """
+    if not senha_backup:
+        raise ValueError("A senha do backup não pode ser vazia.")
+
+    if not isinstance(dados_bytes, (bytes, bytearray)) or len(dados_bytes) < 50:
+        raise ValueError("Arquivo .aegis inválido ou corrompido.")
+
+    if bytes(dados_bytes[:6]) != AEGIS_BACKUP_MAGIC:
+        raise ValueError("Cabeçalho inválido: este arquivo não é um backup .aegis válido.")
+
+    salt = bytes(dados_bytes[6:22])
+    nonce = bytes(dados_bytes[22:34])
+    ciphertext = bytes(dados_bytes[34:])
+
+    chave = derivar_chave(senha_backup, salt)
+    conteudo_bytes = AESGCM(chave).decrypt(nonce, ciphertext, AEGIS_BACKUP_MAGIC)
+    dados = json.loads(conteudo_bytes.decode("utf-8"))
+
+    if not isinstance(dados, dict) or dados.get("format") != "aegis-backup":
+        raise ValueError("Estrutura interna do backup .aegis inválida.")
+
+    entries = normalizar_cofre(dados.get("entries", []))
+    return {
+        "entries": entries,
+        "vault_name": str(dados.get("vault_name") or "Cofre"),
+        "exported_at": str(dados.get("exported_at") or ""),
+        "count": len(entries),
+    }
+
+
+def mesclar_entradas(existentes: list[dict], importadas: list[dict]) -> tuple[list[dict], int, int]:
+    """
+    Mescla entradas importadas com as existentes evitando duplicatas por ID ou assinatura de conteúdo.
+    Retorna (lista_mesclada, adicionadas, ignoradas).
+    """
+    resultado = [dict(e) for e in (existentes or [])]
+    ids_existentes = {str(e.get("id") or "") for e in resultado if e.get("id")}
+
+    def assinatura(item: dict) -> tuple:
+        tipo = item.get("type", "login")
+        if tipo == "note":
+            return ("note", str(item.get("servico") or "").strip().lower(), str(item.get("notas") or "").strip())
+        return (
+            "login",
+            str(item.get("servico") or "").strip().lower(),
+            str(item.get("usuario") or "").strip().lower(),
+            str(item.get("senha") or ""),
+        )
+
+    assinaturas = {assinatura(e) for e in resultado}
+    adicionadas = 0
+    ignoradas = 0
+
+    for raw in normalizar_cofre(importadas):
+        eid = str(raw.get("id") or "")
+        sig = assinatura(raw)
+        if (eid and eid in ids_existentes) or sig in assinaturas:
+            ignoradas += 1
+            continue
+        if not eid:
+            raw["id"] = uuid.uuid4().hex[:12]
+        resultado.append(raw)
+        ids_existentes.add(raw["id"])
+        assinaturas.add(sig)
+        adicionadas += 1
+
+    return resultado, adicionadas, ignoradas
 
 
 def espelhar_backup_criptografado(vault_path: str, target_dir: str) -> dict:
@@ -282,7 +423,9 @@ def espelhar_backup_criptografado(vault_path: str, target_dir: str) -> dict:
     if not target_dir or not os.path.isdir(target_dir):
         return {"success": False, "error": "Pasta de backup não encontrada ou inacessível."}
 
-    dest_file = os.path.join(target_dir, "AegisCore-vault.enc")
+    base_name = os.path.basename(vault_path)
+    dest_name = "AegisCore-vault.enc" if base_name == "vault.enc" else f"AegisCore-{base_name}"
+    dest_file = os.path.join(target_dir, dest_name)
     temp_dest = f"{dest_file}.tmp"
 
     try:
@@ -544,8 +687,12 @@ def analisar_saude_cofre(cofre: list[dict]) -> dict:
     - Senhas reutilizadas: penalidade proporcional de até 35 pontos.
     - Ausência de segundo fator (2FA / TOTP): penalidade proporcional de até 25 pontos.
     """
-    # Ignora itens na Lixeira durante a auditoria de saúde
-    ativos = [item for item in (cofre or []) if not item.get("deleted_at")]
+    # Ignora itens na Lixeira e Notas Seguras durante a auditoria de senhas
+    ativos = [
+        item
+        for item in (cofre or [])
+        if not item.get("deleted_at") and item.get("type", "login") == "login"
+    ]
     total = len(ativos)
     if total == 0:
         return {
@@ -770,15 +917,25 @@ def importar_csv(conteudo_csv: str) -> tuple[list[dict], int]:
         raw_tags = cols.get("tags") or ""
         tags_list = [t.strip() for t in raw_tags.split(",") if t.strip()] if raw_tags else []
 
-        # Se não tiver serviço nem senha, ignora a linha
-        if not servico and not senha:
-            continue
+        # Reconhecimento de Tipo (login ou note)
+        raw_tipo = (cols.get("tipo") or cols.get("type") or "login").lower()
+        tipo_item = "note" if raw_tipo in ("note", "nota", "secure_note", "nota segura") else "login"
 
-        if not servico:
-            servico = url or usuario or "Credencial Importada"
+        # Se for login e não tiver serviço nem senha, ignora; se for nota e não tiver serviço nem notas, ignora
+        if tipo_item == "note":
+            if not servico and not notas:
+                continue
+            if not servico:
+                servico = "Nota Importada"
+        else:
+            if not servico and not senha:
+                continue
+            if not servico:
+                servico = url or usuario or "Credencial Importada"
 
         novos_itens.append({
             "id": uuid.uuid4().hex[:12],
+            "type": tipo_item,
             "servico": servico,
             "usuario": usuario,
             "senha": senha,
@@ -806,7 +963,7 @@ def exportar_csv(cofre: list[dict]) -> str:
     writer = csv.writer(output, quoting=csv.QUOTE_MINIMAL)
 
     # Cabeçalho
-    writer.writerow(["Servico", "Usuario", "Senha", "URL", "Notas", "TOTP_Secret", "Favorito", "Criado_Em", "Categoria", "Tags"])
+    writer.writerow(["Servico", "Usuario", "Senha", "URL", "Notas", "TOTP_Secret", "Favorito", "Criado_Em", "Categoria", "Tags", "Tipo"])
 
     for item in cofre:
         if item.get("deleted_at"):
@@ -823,9 +980,15 @@ def exportar_csv(cofre: list[dict]) -> str:
             str(item.get("criado_em") or ""),
             str(item.get("categoria") or "Geral"),
             tags_str,
+            str(item.get("type") or "login"),
         ])
 
     return output.getvalue()
+
+
+DEFAULT_VAULTS = [
+    {"id": "default", "name": "Cofre Principal", "file": "vault.enc"},
+]
 
 
 DEFAULT_SETTINGS = {
@@ -843,7 +1006,33 @@ DEFAULT_SETTINGS = {
     "sort_by": "manual",
     "auto_backup_dir": "",
     "last_auto_backup": "",
+    "vaults": DEFAULT_VAULTS,
+    "active_vault_id": "default",
 }
+
+
+def _normalizar_lista_cofres(raw_vaults: Any) -> list[dict]:
+    """Normaliza a lista de cofres registrados garantindo ao menos o cofre padrão."""
+    result = []
+    seen_ids = set()
+    if isinstance(raw_vaults, list):
+        for v in raw_vaults:
+            if not isinstance(v, dict):
+                continue
+            vid = re.sub(r"[^a-zA-Z0-9_-]", "", str(v.get("id") or "")).strip()
+            vfile = os.path.basename(str(v.get("file") or "").strip())
+            vname = str(v.get("name") or "").strip()
+            if not vid or not vfile or not vfile.endswith(".enc") or vid in seen_ids:
+                continue
+            seen_ids.add(vid)
+            result.append({
+                "id": vid,
+                "name": vname or "Cofre",
+                "file": vfile,
+            })
+    if not result:
+        result = [dict(DEFAULT_VAULTS[0])]
+    return result
 
 
 def carregar_configuracoes(settings_path: str | None = None) -> dict:
@@ -899,8 +1088,21 @@ def carregar_configuracoes(settings_path: str | None = None) -> dict:
                         config["auto_backup_dir"] = dados["auto_backup_dir"].strip()
                     if "last_auto_backup" in dados and isinstance(dados["last_auto_backup"], str):
                         config["last_auto_backup"] = dados["last_auto_backup"].strip()
+                    if "vaults" in dados:
+                        config["vaults"] = _normalizar_lista_cofres(dados["vaults"])
+                    if "active_vault_id" in dados and isinstance(dados["active_vault_id"], str):
+                        active_id = dados["active_vault_id"].strip()
+                        if any(v["id"] == active_id for v in config["vaults"]):
+                            config["active_vault_id"] = active_id
+                        else:
+                            config["active_vault_id"] = config["vaults"][0]["id"]
         except Exception:
             pass
+
+    if not config.get("vaults"):
+        config["vaults"] = [dict(DEFAULT_VAULTS[0])]
+    if not any(v["id"] == config.get("active_vault_id") for v in config["vaults"]):
+        config["active_vault_id"] = config["vaults"][0]["id"]
 
     return config
 
@@ -953,6 +1155,14 @@ def salvar_configuracoes(novas_configuracoes: dict, settings_path: str | None = 
             config["auto_backup_dir"] = novas_configuracoes["auto_backup_dir"].strip()
         if "last_auto_backup" in novas_configuracoes and isinstance(novas_configuracoes["last_auto_backup"], str):
             config["last_auto_backup"] = novas_configuracoes["last_auto_backup"].strip()
+        if "vaults" in novas_configuracoes:
+            config["vaults"] = _normalizar_lista_cofres(novas_configuracoes["vaults"])
+        if "active_vault_id" in novas_configuracoes and isinstance(novas_configuracoes["active_vault_id"], str):
+            active_id = novas_configuracoes["active_vault_id"].strip()
+            if any(v["id"] == active_id for v in config["vaults"]):
+                config["active_vault_id"] = active_id
+            else:
+                config["active_vault_id"] = config["vaults"][0]["id"]
 
     os.makedirs(os.path.dirname(os.path.abspath(path)), exist_ok=True)
     temp_path = f"{path}.tmp"
@@ -1089,6 +1299,153 @@ def casar_dominio(
                 return True
 
     return False
+
+
+def listar_cofres(settings_path: str | None = None, base_dir: str | None = None) -> list[dict]:
+    """
+    Lista todos os cofres cadastrados com caminho completo, status de existência em disco e indicador de ativo.
+    """
+    cfg = carregar_configuracoes(settings_path)
+    data_dir = base_dir or BASE_DIR
+    active_id = cfg.get("active_vault_id", "default")
+    cofres = []
+    for v in cfg.get("vaults", DEFAULT_VAULTS):
+        full_path = os.path.join(data_dir, v["file"])
+        cofres.append({
+            "id": v["id"],
+            "name": v["name"],
+            "file": v["file"],
+            "path": full_path,
+            "exists": os.path.exists(full_path),
+            "is_active": v["id"] == active_id,
+            "is_default": v["id"] == "default",
+        })
+    return cofres
+
+
+def obter_cofre_ativo(settings_path: str | None = None, base_dir: str | None = None) -> dict:
+    """Retorna os metadados e o caminho do cofre atualmente selecionado."""
+    cofres = listar_cofres(settings_path=settings_path, base_dir=base_dir)
+    for c in cofres:
+        if c["is_active"]:
+            return c
+    return cofres[0]
+
+
+def criar_registro_cofre(
+    nome: str,
+    settings_path: str | None = None,
+    base_dir: str | None = None,
+) -> dict:
+    """
+    Registra um novo cofre secundário no settings.json e retorna seus metadados.
+    Não cria o arquivo .enc ainda (quem cria é inicializar_novo_cofre).
+    """
+    nome_limpo = str(nome or "").strip()
+    if not nome_limpo:
+        raise ValueError("O nome do cofre não pode ser vazio.")
+
+    cfg = carregar_configuracoes(settings_path)
+    vaults = list(cfg.get("vaults", DEFAULT_VAULTS))
+    if any(v["name"].lower() == nome_limpo.lower() for v in vaults):
+        raise ValueError(f"Já existe um cofre chamado '{nome_limpo}'.")
+
+    vid = f"v_{uuid.uuid4().hex[:8]}"
+    vfile = f"vault_{vid}.enc"
+    novo = {"id": vid, "name": nome_limpo, "file": vfile}
+    vaults.append(novo)
+    salvar_configuracoes({"vaults": vaults, "active_vault_id": vid}, settings_path=settings_path)
+
+    data_dir = base_dir or BASE_DIR
+    full_path = os.path.join(data_dir, vfile)
+    return {
+        "id": vid,
+        "name": nome_limpo,
+        "file": vfile,
+        "path": full_path,
+        "exists": os.path.exists(full_path),
+        "is_active": True,
+        "is_default": False,
+    }
+
+
+def definir_cofre_ativo(
+    vault_id: str,
+    settings_path: str | None = None,
+    base_dir: str | None = None,
+) -> dict:
+    """Define o cofre ativo pelo ID e retorna seus metadados."""
+    cfg = carregar_configuracoes(settings_path)
+    vaults = list(cfg.get("vaults", DEFAULT_VAULTS))
+    alvo = next((v for v in vaults if v["id"] == vault_id), None)
+    if not alvo:
+        raise ValueError("Cofre não encontrado.")
+
+    salvar_configuracoes({"active_vault_id": vault_id}, settings_path=settings_path)
+    return obter_cofre_ativo(settings_path=settings_path, base_dir=base_dir)
+
+
+def renomear_cofre(
+    vault_id: str,
+    novo_nome: str,
+    settings_path: str | None = None,
+) -> dict:
+    """Renomeia um cofre existente no settings.json."""
+    nome_limpo = str(novo_nome or "").strip()
+    if not nome_limpo:
+        raise ValueError("O novo nome do cofre não pode ser vazio.")
+
+    cfg = carregar_configuracoes(settings_path)
+    vaults = list(cfg.get("vaults", DEFAULT_VAULTS))
+    alvo = next((v for v in vaults if v["id"] == vault_id), None)
+    if not alvo:
+        raise ValueError("Cofre não encontrado.")
+    if any(v["id"] != vault_id and v["name"].lower() == nome_limpo.lower() for v in vaults):
+        raise ValueError(f"Já existe um cofre chamado '{nome_limpo}'.")
+
+    alvo["name"] = nome_limpo
+    salvar_configuracoes({"vaults": vaults}, settings_path=settings_path)
+    return dict(alvo)
+
+
+def excluir_cofre(
+    vault_id: str,
+    apagar_arquivo: bool = False,
+    settings_path: str | None = None,
+    base_dir: str | None = None,
+) -> dict:
+    """
+    Remove um cofre secundário do registro (e opcionalmente apaga o arquivo .enc/.bak do disco).
+    O cofre padrão ('default') não pode ser excluído.
+    """
+    if vault_id == "default":
+        raise ValueError("O Cofre Principal não pode ser excluído.")
+
+    cfg = carregar_configuracoes(settings_path)
+    vaults = list(cfg.get("vaults", DEFAULT_VAULTS))
+    alvo = next((v for v in vaults if v["id"] == vault_id), None)
+    if not alvo:
+        raise ValueError("Cofre não encontrado.")
+
+    restantes = [v for v in vaults if v["id"] != vault_id]
+    novo_ativo = cfg.get("active_vault_id", "default")
+    if novo_ativo == vault_id:
+        novo_ativo = restantes[0]["id"] if restantes else "default"
+
+    salvar_configuracoes({"vaults": restantes, "active_vault_id": novo_ativo}, settings_path=settings_path)
+
+    if apagar_arquivo:
+        data_dir = base_dir or BASE_DIR
+        for suffix in ("", ".bak"):
+            p = os.path.join(data_dir, alvo["file"] + suffix)
+            if os.path.exists(p):
+                try:
+                    os.remove(p)
+                except Exception:
+                    pass
+
+    return {"removed_id": vault_id, "active_vault_id": novo_ativo}
+
 
 
 

@@ -7,7 +7,7 @@ Este arquivo fornece contexto completo para **qualquer agente de IA ou desenvolv
 ## 1. Visão Geral do Projeto
 
 - **Nome:** AegisCore — Password Vault Engine
-- **Versão Atual:** `v3.0.0`
+- **Versão Atual:** `v3.1.0`
 - **Plataforma Alvo:** Windows (Desktop nativo via PyWebview + Extensão de Navegador Manifest V3)
 - **Licença:** MIT (Open Source)
 - **Repositório:** `MatheusgVentura/AegisCore`
@@ -78,6 +78,7 @@ Na classe `VaultApi`, **todos os atributos internos/sensíveis devem ser prefixa
 ```json
 {
   "id": "a1b2c3d4e5f6",
+  "type": "login",
   "servico": "GitHub",
   "usuario": "user@example.com",
   "senha": "...",
@@ -126,16 +127,11 @@ Tokens definidos em `ui/style.css`:
 - **v2.2.1 — Backup Automático Criptografado:** Espelhamento automático de `vault.enc` para pasta escolhida pelo usuário (ex: Google Drive / OneDrive) e restauração 1-clique de arquivo `vault.enc`.
 - **v2.2.2 — Correção do Auto-Updater & Instalador:** Execução do instalador via `ShellExecuteW` e instalação em `%LOCALAPPDATA%\Programs\AegisCore` com `PrivilegesRequired=lowest` (sem prompt UAC).
 - **v3.0.0 — Redesign Desert Gold 3.0 & Heurísticas de Nielsen:** Modo Lista Compacta como padrão, Vault Inspector Docked com transição suave, cards uniformes sem fadiga de dourado, notas protegidas contra *shoulder surfing*, zero duplicação de filtros, Sidebar recolhível (`Ctrl+B`), status bar de Extensão/Backup, modal de atalhos (`?`), toast com "Desfazer" na Lixeira e Auditoria com card de Entropia Média.
+- **v3.1.0 — Notas Seguras, Troca de Senha Mestra, Backup `.aegis` & Múltiplos Cofres:** Novo tipo de item **Nota Segura** (`type: "note"`) isolado de auditoria/Auto-Type/extensão, **Troca de Senha Mestra** com novo salt Argon2id e re-criptografia atômica, **Backup Criptografado Portátil (`.aegis`)** com exportação/importação (mesclar ou substituir) e **Múltiplos Cofres** independentes com seletor na tela de desbloqueio e sidebar.
 
 ---
 
 ## 6. Próximas Mudanças Planejadas (Roadmap)
-
-### 🎯 v3.1.0 — Expansão de Cofre & Tipos de Itens
-- Novos tipos de itens no cofre: **Notas Seguras**, **Cartões** (crédito/débito) e **Chaves de API / SSH**.
-- **Troca de Senha Mestra** (re-derivação de chave com novo salt + re-criptografia atômica do cofre).
-- **Backup Criptografado portátil (`.aegis`)** (exportação/importação com senha própria ou do cofre).
-- Suporte a **Múltiplos Cofres** (alternância entre cofres pessoais/trabalho).
 
 ### 🎯 v3.2.0 — Extensão Companion 2.0
 - Detecção e **salvamento automático de novas senhas / atualizações** direto pelo navegador.
@@ -146,6 +142,9 @@ Tokens definidos em `ui/style.css`:
 - Auditoria de **senhas antigas** (baseada em `atualizado_em` / `password_history`).
 - Verificação opcional (opt-in explícito) de vazamentos via **k-Anonymity (HIBP)** sem expor a senha.
 - **Desbloqueio Rápido no Windows** (integração nativa, ex: Windows Hello / PIN).
+
+### 🎯 Plano Futuro — Expansão Adicional de Tipos de Itens
+- **Cartões** (crédito/débito) e **Chaves de API / SSH**.
 
 ---
 

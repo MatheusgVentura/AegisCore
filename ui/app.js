@@ -41,6 +41,8 @@ let state = {
   paletteIndex: 0,
   updateInfo: null,
   updateDownloading: false,
+  activeVault: { id: 'default', name: 'Cofre Principal', file: 'vault.enc' },
+  vaults: [],
 };
 
 // Comunicação com API Python
@@ -74,6 +76,10 @@ async function initApp() {
 
   const status = await callApi('check_vault_status');
   if (!status) return;
+
+  if (status.vaults) state.vaults = status.vaults;
+  if (status.active_vault) state.activeVault = status.active_vault;
+  syncVaultSelectors();
 
   const panelUnlock = document.getElementById('panel-unlock');
   const panelUnlockWrap = document.getElementById('panel-unlock-wrap');
@@ -272,6 +278,60 @@ function setupEventListeners() {
   if (btnRestoreSetup) btnRestoreSetup.addEventListener('click', handleRestoreVaultFile);
   const btnRestoreIo = document.getElementById('btn-restore-vault-io');
   if (btnRestoreIo) btnRestoreIo.addEventListener('click', handleRestoreVaultFile);
+
+  // Backup Portátil Criptografado (.aegis) v3.1
+  const chkAegisVaultKey = document.getElementById('aegis-export-use-vault-key');
+  if (chkAegisVaultKey) {
+    chkAegisVaultKey.addEventListener('change', () => {
+      const wrap = document.getElementById('aegis-export-custom-pass-wrap');
+      if (wrap) wrap.style.display = chkAegisVaultKey.checked ? 'none' : 'block';
+    });
+  }
+  const btnExportAegis = document.getElementById('btn-export-aegis');
+  if (btnExportAegis) btnExportAegis.addEventListener('click', handleExportAegisBackup);
+  const btnImportAegis = document.getElementById('btn-import-aegis');
+  if (btnImportAegis) btnImportAegis.addEventListener('click', handleImportAegisBackup);
+
+  // Seletor de Tipo (Login vs Nota Segura) no Modal de Entrada v3.1
+  document.querySelectorAll('.entry-type-btn').forEach((btn) => {
+    btn.addEventListener('click', () => {
+      setEntryModalType(btn.getAttribute('data-entry-type'));
+    });
+  });
+
+  // Alterar Senha Mestra v3.1
+  const btnOpenCm = document.getElementById('btn-open-change-master');
+  if (btnOpenCm) btnOpenCm.addEventListener('click', openChangeMasterModal);
+  const btnCloseCm = document.getElementById('btn-close-change-master');
+  if (btnCloseCm) btnCloseCm.addEventListener('click', closeChangeMasterModal);
+  const btnCancelCm = document.getElementById('btn-cancel-change-master');
+  if (btnCancelCm) btnCancelCm.addEventListener('click', closeChangeMasterModal);
+  const cmForm = document.getElementById('change-master-form');
+  if (cmForm) cmForm.addEventListener('submit', handleChangeMasterPassword);
+  const cmNewPass = document.getElementById('cm-new-pass');
+  if (cmNewPass) {
+    cmNewPass.addEventListener('input', (e) => {
+      updateEntropyMeter(e.target.value, 'cm-meter-fill', 'cm-meter-label', 'cm-meter-bits');
+    });
+  }
+
+  // Múltiplos Cofres v3.1
+  const btnVaultSwitcher = document.getElementById('btn-sidebar-vault-switcher');
+  if (btnVaultSwitcher) btnVaultSwitcher.addEventListener('click', openVaultsModal);
+  const btnCloseVaults = document.getElementById('btn-close-vaults-modal');
+  if (btnCloseVaults) btnCloseVaults.addEventListener('click', closeVaultsModal);
+  const authVaultSelect = document.getElementById('auth-vault-select');
+  if (authVaultSelect) authVaultSelect.addEventListener('change', (e) => handleSelectVault(e.target.value));
+  const btnAuthNewVault = document.getElementById('btn-auth-new-vault');
+  if (btnAuthNewVault) btnAuthNewVault.addEventListener('click', openVaultsModal);
+  const newVaultForm = document.getElementById('new-vault-form');
+  if (newVaultForm) newVaultForm.addEventListener('submit', handleCreateNamedVault);
+  const nvPass = document.getElementById('new-vault-pass');
+  if (nvPass) {
+    nvPass.addEventListener('input', (e) => {
+      updateEntropyMeter(e.target.value, 'nv-meter-fill', 'nv-meter-label', 'nv-meter-bits');
+    });
+  }
 
   // Drag & Drop no dropzone CSV
   const dropzone = document.getElementById('csv-dropzone');
@@ -505,7 +565,7 @@ function setupEventListeners() {
   if (btnRejectPair) btnRejectPair.addEventListener('click', rejectCompanionPair);
 
   // Fechamento de modais ao clicar no backdrop (fora da janela modal)
-  ['modal-entry', 'modal-gen', 'modal-delete', 'modal-io', 'modal-settings', 'modal-companion-pair', 'modal-update', 'modal-shortcuts'].forEach((id) => {
+  ['modal-entry', 'modal-gen', 'modal-delete', 'modal-io', 'modal-settings', 'modal-companion-pair', 'modal-update', 'modal-shortcuts', 'modal-change-master', 'modal-vaults'].forEach((id) => {
     const backdrop = document.getElementById(id);
     if (backdrop) {
       backdrop.addEventListener('click', (e) => {
@@ -678,6 +738,9 @@ async function handleUnlock(e) {
 
   if (res && res.success) {
     state.entries = res.entries || [];
+    if (res.active_vault) state.activeVault = res.active_vault;
+    if (res.vaults) state.vaults = res.vaults;
+    syncVaultSelectors();
     input.value = '';
     showDashboard();
   } else {
@@ -703,6 +766,9 @@ async function handleSetup(e) {
   const res = await callApi('create_vault', pass);
   if (res && res.success) {
     state.entries = res.entries || [];
+    if (res.active_vault) state.activeVault = res.active_vault;
+    if (res.vaults) state.vaults = res.vaults;
+    syncVaultSelectors();
     showDashboard();
   } else {
     showError(errorBox, res?.error || 'Falha ao inicializar o cofre AegisCore.');
@@ -1205,14 +1271,17 @@ function renderCards() {
       return cat === state.folderFilter;
     }
 
+    if (state.categoryFilter === 'notes') {
+      return (item.type || 'login') === 'note';
+    }
     if (state.categoryFilter === 'favorites') {
       return Boolean(item.favorito);
     }
     if (state.categoryFilter === 'totp') {
-      return Boolean(item.totp_secret);
+      return (item.type || 'login') === 'login' && Boolean(item.totp_secret);
     }
     if (state.categoryFilter === 'sem_totp') {
-      return !item.totp_secret;
+      return (item.type || 'login') === 'login' && !item.totp_secret;
     }
     if (state.categoryFilter === 'weak') {
       return state.healthData?.fracas_ids?.includes(item.id);
@@ -1230,12 +1299,15 @@ function renderCards() {
   const filtered = sortEntries(filteredRaw);
 
   const totalCount = activeEntries.length;
+  const notesCount = activeEntries.filter((item) => (item.type || 'login') === 'note').length;
   const favCount = activeEntries.filter((item) => Boolean(item.favorito)).length;
-  const totpCount = activeEntries.filter((item) => Boolean(item.totp_secret)).length;
+  const totpCount = activeEntries.filter((item) => (item.type || 'login') === 'login' && Boolean(item.totp_secret)).length;
   const trashCount = trashEntries.length;
 
   const totalBadge = document.getElementById('nav-count-total');
   if (totalBadge) totalBadge.innerText = totalCount;
+  const notesBadge = document.getElementById('nav-count-notes');
+  if (notesBadge) notesBadge.innerText = notesCount;
   const favBadge = document.getElementById('nav-count-fav');
   if (favBadge) favBadge.innerText = favCount;
   const totpBadge = document.getElementById('nav-count-totp');
@@ -1251,7 +1323,7 @@ function renderCards() {
   const pillReused = document.getElementById('pill-count-reused');
   if (pillReused) pillReused.innerText = state.healthData?.reutilizadas_count ?? 0;
   const pillSemTotp = document.getElementById('pill-count-sem-totp');
-  if (pillSemTotp) pillSemTotp.innerText = activeEntries.filter((i) => !i.totp_secret).length;
+  if (pillSemTotp) pillSemTotp.innerText = activeEntries.filter((i) => (i.type || 'login') === 'login' && !i.totp_secret).length;
 
   renderSidebarFolders(activeEntries);
 
@@ -1311,6 +1383,7 @@ function renderCards() {
     card.setAttribute('draggable', state.sortBy === 'manual' && !isTrashView ? 'true' : 'false');
     card.dataset.id = entry.id;
 
+    const isNote = (entry.type || 'login') === 'note';
     const initials = (entry.servico || 'AC')
       .split(' ')
       .map((s) => s[0])
@@ -1318,14 +1391,15 @@ function renderCards() {
       .slice(0, 2)
       .toUpperCase();
 
-    const badgeInnerHtml = buildServiceBadgeInner(entry, initials);
+    const noteBadgeSvg = '<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>';
+    const badgeInnerHtml = isNote ? noteBadgeSvg : buildServiceBadgeInner(entry, initials);
     const monogramBg = getServiceMonogramStyle(entry.servico);
-    const siteUrl = getServiceUrl(entry);
-    const cleanDomain = extractCleanDomain(entry.url || siteUrl);
+    const siteUrl = isNote ? '' : getServiceUrl(entry);
+    const cleanDomain = isNote ? '' : extractCleanDomain(entry.url || siteUrl);
     const isFav = Boolean(entry.favorito);
-    const strength = estimatePasswordStrength(entry.senha, entry.id);
-    const isAlertStrength = strength.cls === 'weak' || strength.cls === 'moderate';
-    const totpCodeRaw = state.totpTokens[entry.id]?.code || '';
+    const strength = isNote ? { cls: 'strong', bits: 0, label: '' } : estimatePasswordStrength(entry.senha, entry.id);
+    const isAlertStrength = !isNote && (strength.cls === 'weak' || strength.cls === 'moderate');
+    const totpCodeRaw = !isNote ? (state.totpTokens[entry.id]?.code || '') : '';
     const totpFormatted = totpCodeRaw
       ? (totpCodeRaw.length === 6 ? `${totpCodeRaw.slice(0, 3)} ${totpCodeRaw.slice(3)}` : totpCodeRaw)
       : '--- ---';
@@ -1333,7 +1407,7 @@ function renderCards() {
     const tags = Array.isArray(entry.tags) ? entry.tags : [];
     const subtitleText = isTrashView
       ? `Excluído em ${entry.deleted_at}`
-      : (cleanDomain || categoria);
+      : (isNote ? `Nota Segura • ${categoria}` : (cleanDomain || categoria));
     const showTagsRow = tags.length > 0;
     const tagsRowHtml = showTagsRow
       ? `<div class="card-tags-row">
@@ -1344,7 +1418,7 @@ function renderCards() {
     if (isList) {
       card.innerHTML = `
         <div class="row-col-service">
-          <div class="service-badge" style="background: ${monogramBg};">
+          <div class="service-badge ${isNote ? 'is-note' : ''}" style="background: ${monogramBg};">
             ${badgeInnerHtml}
           </div>
           <div class="service-info">
@@ -1353,12 +1427,13 @@ function renderCards() {
           </div>
         </div>
 
-        <div class="row-col-user" title="${escapeHtml(entry.usuario || '')}">
-          ${escapeHtml(entry.usuario || 'Não informado')}
+        <div class="row-col-user" title="${escapeHtml(isNote ? 'Nota Segura protegida' : (entry.usuario || ''))}">
+          ${isNote ? '<span style="color: var(--text-muted); font-style: italic;">Conteúdo protegido</span>' : escapeHtml(entry.usuario || 'Não informado')}
         </div>
 
         <div class="row-col-meta">
           <span class="folder-chip">${escapeHtml(categoria)}</span>
+          ${isNote ? '<span class="note-type-pill">Nota Segura</span>' : ''}
           ${
             isAlertStrength
               ? `<span class="strength-pill ${strength.cls}" title="Entropia estimada: ${strength.bits} bits">
@@ -1367,7 +1442,7 @@ function renderCards() {
               : ''
           }
           ${
-            !isTrashView && entry.totp_secret
+            !isTrashView && !isNote && entry.totp_secret
               ? `<button type="button" class="row-totp-chip" title="Copiar código 2FA" onclick="copyTotp('${entry.id}', event)">
                   ${buildTotpRingHtml(remainingNow)}
                   <span id="totp-val-${entry.id}">${totpFormatted}</span>
@@ -1383,10 +1458,14 @@ function renderCards() {
                  <button type="button" class="btn-danger-ghost" title="Excluir permanentemente" onclick="promptDelete('${entry.id}', null, event)">
                    <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="3 6 5 6 21 6"/><path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/></svg>
                  </button>`
-              : `<button type="button" class="btn-copy-primary" onclick="copyPassword('${entry.id}', event)">Copiar</button>
-                 <button type="button" class="btn-icon-btn" title="Auto-Type (Ctrl+Alt+V)" onclick="triggerAutoType('${entry.id}', event)">
-                   <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
-                 </button>
+              : `${
+                  isNote
+                    ? `<button type="button" class="btn-copy-primary" onclick="copyNoteContent('${entry.id}', event)">Copiar Nota</button>`
+                    : `<button type="button" class="btn-copy-primary" onclick="copyPassword('${entry.id}', event)">Copiar</button>
+                       <button type="button" class="btn-icon-btn" title="Auto-Type (Ctrl+Alt+V)" onclick="triggerAutoType('${entry.id}', event)">
+                         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+                       </button>`
+                }
                  <button type="button" class="btn-star ${isFav ? 'active' : ''}" title="${isFav ? 'Remover dos favoritos' : 'Favoritar'}" onclick="toggleFavorite('${entry.id}', event)">
                    <svg width="14" height="14" viewBox="0 0 24 24" fill="${isFav ? 'currentColor' : 'none'}" stroke="currentColor" stroke-width="2">
                      <polygon points="12 2 15.09 8.26 22 9.27 17 14.14 18.18 21.02 12 17.77 5.82 21.02 7 14.14 2 9.27 8.91 8.26 12 2"/>
@@ -1400,7 +1479,7 @@ function renderCards() {
         <div>
           <div class="card-header">
             <div class="card-service">
-              <div class="service-badge" style="background: ${monogramBg};">
+              <div class="service-badge ${isNote ? 'is-note' : ''}" style="background: ${monogramBg};">
                 ${badgeInnerHtml}
               </div>
               <div class="service-info">
@@ -1409,6 +1488,7 @@ function renderCards() {
               </div>
             </div>
             <div class="card-header-actions">
+              ${isNote ? '<span class="note-type-pill">Nota</span>' : ''}
               ${
                 isAlertStrength
                   ? `<span class="strength-pill ${strength.cls}" title="Entropia estimada: ${strength.bits} bits">
@@ -1417,7 +1497,7 @@ function renderCards() {
                   : ''
               }
               ${
-                !isTrashView && entry.notas
+                !isTrashView && !isNote && entry.notas
                   ? `<span class="card-note-indicator" title="Contém nota protegida — clique para ver no Inspector">
                       <svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
                       Nota
@@ -1440,13 +1520,18 @@ function renderCards() {
 
           <div class="card-data-section">
             <div class="card-data-row">
-              <svg class="data-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
-              <span class="data-row-text">${escapeHtml(entry.usuario || 'Não informado')}</span>
+              ${
+                isNote
+                  ? `<svg class="data-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+                     <span class="data-row-text" style="color: var(--text-muted); font-style: italic;">Conteúdo protegido • clique para revelar</span>`
+                  : `<svg class="data-row-icon" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/></svg>
+                     <span class="data-row-text">${escapeHtml(entry.usuario || 'Não informado')}</span>`
+              }
             </div>
           </div>
 
           ${
-            !isTrashView && entry.totp_secret
+            !isTrashView && !isNote && entry.totp_secret
               ? `<div class="card-totp-box">
                   <div class="totp-left">
                     <span class="totp-badge-icon">2FA</span>
@@ -1473,25 +1558,35 @@ function renderCards() {
                   </button>
                 </div>`
               : `<div class="card-action-btns-left">
-                  <button class="btn-copy-primary" onclick="copyPassword('${entry.id}', event)">
-                    Copiar Senha
-                  </button>
-                  <button class="btn-secondary" onclick="copyUser('${entry.id}', event)">
-                    Usuário
-                  </button>
+                  ${
+                    isNote
+                      ? `<button class="btn-copy-primary" onclick="copyNoteContent('${entry.id}', event)">
+                          Copiar Nota
+                        </button>`
+                      : `<button class="btn-copy-primary" onclick="copyPassword('${entry.id}', event)">
+                          Copiar Senha
+                        </button>
+                        <button class="btn-secondary" onclick="copyUser('${entry.id}', event)">
+                          Usuário
+                        </button>`
+                  }
                 </div>
 
                 <div class="card-action-btns-right card-secondary-reveal">
                   ${
-                    siteUrl
+                    !isNote && siteUrl
                       ? `<button type="button" class="btn-icon-btn" title="Abrir site (${escapeAttr(siteUrl)})" onclick="openServiceUrl('${entry.id}', event)">
                           <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M18 13v6a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8a2 2 0 0 1 2-2h6"/><polyline points="15 3 21 3 21 9"/><line x1="10" y1="14" x2="21" y2="3"/></svg>
                         </button>`
                       : ''
                   }
-                  <button class="btn-icon-btn" title="Auto-Type (Ctrl+Alt+V)" onclick="triggerAutoType('${entry.id}', event)">
-                    <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
-                  </button>
+                  ${
+                    !isNote
+                      ? `<button class="btn-icon-btn" title="Auto-Type (Ctrl+Alt+V)" onclick="triggerAutoType('${entry.id}', event)">
+                          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2" ry="2"/><line x1="6" y1="8" x2="6" y2="8"/><line x1="10" y1="8" x2="10" y2="8"/><line x1="14" y1="8" x2="14" y2="8"/><line x1="18" y1="8" x2="18" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg>
+                        </button>`
+                      : ''
+                  }
                   <button class="btn-icon-btn" title="Editar" onclick="editEntry('${entry.id}', event)">
                     <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/><path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/></svg>
                   </button>
@@ -1622,6 +1717,19 @@ window.copyPassword = async function (idOrPass, event) {
   const res = await callApi('copy_to_clipboard', pass, true);
   const timeout = (res && res.timeout) ? res.timeout : (state.settings?.clipboard_clear_seconds || 15);
   triggerToast('Senha copiada com segurança • Limpeza em', timeout);
+};
+
+window.copyNoteContent = async function (id, event) {
+  if (event) {
+    event.stopPropagation();
+    event.preventDefault();
+  }
+  const entry = state.entries.find((e) => e.id === id);
+  const content = entry ? entry.notas : '';
+  if (!content) return;
+  const res = await callApi('copy_to_clipboard', content, true);
+  const timeout = (res && res.timeout) ? res.timeout : (state.settings?.clipboard_clear_seconds || 15);
+  triggerToast('Nota Segura copiada • Limpeza em', timeout);
 };
 
 // Auto-Type Global e Local
@@ -1779,8 +1887,47 @@ function collectCustomFields() {
   return fields;
 }
 
+function setEntryModalType(type) {
+  const normalized = type === 'note' ? 'note' : 'login';
+  const typeInput = document.getElementById('entry-type');
+  if (typeInput) typeInput.value = normalized;
+
+  document.querySelectorAll('.entry-type-btn').forEach((btn) => {
+    btn.classList.toggle('active', btn.getAttribute('data-entry-type') === normalized);
+  });
+
+  const isNote = normalized === 'note';
+  const servLabel = document.getElementById('entry-service-label');
+  const servInput = document.getElementById('entry-service');
+  const notesLabel = document.getElementById('entry-notes-label');
+  const notesInput = document.getElementById('entry-notes');
+  const passInput = document.getElementById('entry-password');
+
+  ['entry-field-username', 'entry-field-url', 'entry-field-password', 'entry-field-totp'].forEach((fid) => {
+    const el = document.getElementById(fid);
+    if (el) el.style.display = isNote ? 'none' : 'block';
+  });
+
+  if (servLabel) servLabel.innerText = isNote ? 'Título da Nota Segura' : 'Serviço ou plataforma';
+  if (servInput) {
+    servInput.placeholder = isNote
+      ? 'ex: Códigos de Recuperação, Licença Windows, Wi-Fi...'
+      : 'ex: Google, GitHub, Microsoft Azure, AWS...';
+  }
+  if (notesLabel) notesLabel.innerText = isNote ? 'Conteúdo da Nota Segura (criptografado)' : 'Notas ou observações adicionais';
+  if (notesInput) {
+    notesInput.rows = isNote ? 7 : 3;
+    notesInput.placeholder = isNote
+      ? 'Digite informações sigilosas, chaves de recuperação, documentos ou instruções...'
+      : 'Anotações livres, servidores, instruções ou códigos de recuperação...';
+  }
+  if (passInput) {
+    passInput.required = !isNote;
+  }
+}
+
 // Modal Adicionar / Editar
-function openEntryModal(entry = null) {
+function openEntryModal(entry = null, defaultType = null) {
   const modal = document.getElementById('modal-entry');
   const title = document.getElementById('modal-entry-title');
   const idInput = document.getElementById('entry-id');
@@ -1793,11 +1940,15 @@ function openEntryModal(entry = null) {
   const totpInput = document.getElementById('entry-totp');
   const notesInput = document.getElementById('entry-notes');
   const cfList = document.getElementById('entry-custom-fields-list');
+  const typeSwitcher = document.getElementById('entry-type-switcher');
 
   if (cfList) cfList.innerHTML = '';
 
   if (entry) {
-    title.innerText = 'Editar credencial';
+    const itemType = (entry.type || 'login') === 'note' ? 'note' : 'login';
+    if (typeSwitcher) typeSwitcher.style.display = 'none';
+    setEntryModalType(itemType);
+    title.innerText = itemType === 'note' ? 'Editar Nota Segura' : 'Editar credencial';
     idInput.value = entry.id;
     servInput.value = entry.servico;
     if (catInput) catInput.value = entry.categoria || 'Geral';
@@ -1813,7 +1964,10 @@ function openEntryModal(entry = null) {
     }
     updateEntropyMeter(entry.senha, 'entry-meter-fill', 'entry-meter-label', 'entry-meter-bits');
   } else {
-    title.innerText = 'Nova credencial AegisCore';
+    const initialType = defaultType || (state.categoryFilter === 'notes' ? 'note' : 'login');
+    if (typeSwitcher) typeSwitcher.style.display = 'grid';
+    setEntryModalType(initialType);
+    title.innerText = initialType === 'note' ? 'Nova Nota Segura' : 'Novo item AegisCore';
     idInput.value = '';
     servInput.value = '';
     if (catInput) catInput.value = state.folderFilter || 'Geral';
@@ -1847,26 +2001,35 @@ window.editEntry = function (id, event) {
 async function handleSaveEntry(e) {
   if (e) e.preventDefault();
   const id = document.getElementById('entry-id').value;
+  const itemType = (document.getElementById('entry-type')?.value || 'login') === 'note' ? 'note' : 'login';
   const servico = document.getElementById('entry-service').value.trim();
   const categoria = (document.getElementById('entry-category')?.value || 'Geral').trim() || 'Geral';
   const tagsRaw = (document.getElementById('entry-tags')?.value || '').trim();
   const tags = tagsRaw ? tagsRaw.split(',').map((t) => t.trim()).filter(Boolean) : [];
-  const usuario = document.getElementById('entry-username').value.trim();
-  const url = document.getElementById('entry-url').value.trim();
-  const senha = document.getElementById('entry-password').value;
+  const usuario = itemType === 'note' ? '' : document.getElementById('entry-username').value.trim();
+  const url = itemType === 'note' ? '' : document.getElementById('entry-url').value.trim();
+  const senha = itemType === 'note' ? '' : document.getElementById('entry-password').value;
   const totpInput = document.getElementById('entry-totp');
-  const totp_secret = totpInput ? totpInput.value.trim() : '';
+  const totp_secret = itemType === 'note' ? '' : (totpInput ? totpInput.value.trim() : '');
   const notas = document.getElementById('entry-notes').value.trim();
   const custom_fields = collectCustomFields();
 
-  if (!servico || !senha) {
-    alert('Serviço e senha são obrigatórios.');
-    return;
+  if (itemType === 'note') {
+    if (!servico || !notas) {
+      alert('Título e conteúdo da Nota Segura são obrigatórios.');
+      return;
+    }
+  } else {
+    if (!servico || !senha) {
+      alert('Serviço e senha são obrigatórios.');
+      return;
+    }
   }
 
   const existing = id ? state.entries.find((e) => e.id === id) : null;
   const payload = {
     id: id || undefined,
+    type: itemType,
     servico,
     categoria,
     tags,
@@ -1887,9 +2050,9 @@ async function handleSaveEntry(e) {
     if (state.selectedEntryId) renderDetailDrawer();
     updateHealthHud();
     refreshTotpTokens();
-    triggerToast('Credencial protegida no AegisCore', 3);
+    triggerToast(itemType === 'note' ? 'Nota Segura protegida no AegisCore' : 'Credencial protegida no AegisCore', 3);
   } else {
-    alert(res?.error || 'Erro ao salvar credencial.');
+    alert(res?.error || 'Erro ao salvar item.');
   }
 }
 
@@ -2322,8 +2485,8 @@ async function updateHealthHud() {
       }
     }
 
-    // Card de Entropia Média (H2 — tradução prática de bits)
-    const activeEntries = (state.entries || []).filter((e) => !e.deleted_at);
+    // Card de Entropia Média (H2 — tradução prática de bits — apenas logins ativos)
+    const activeEntries = (state.entries || []).filter((e) => !e.deleted_at && (e.type || 'login') === 'login');
     const total = health.total || activeEntries.length || 0;
     const avgBitsEl = document.getElementById('health-avg-entropy-val');
     const entCaptionEl = document.getElementById('health-entropy-caption');
@@ -3066,6 +3229,7 @@ function renderDetailDrawer(animate = false) {
   const favBtn = document.getElementById('drawer-btn-fav');
   const bodyEl = document.getElementById('drawer-body-content');
 
+  const isNote = (entry.type || 'login') === 'note';
   const initials = (entry.servico || 'AC')
     .split(' ')
     .map((s) => s[0])
@@ -3073,18 +3237,21 @@ function renderDetailDrawer(animate = false) {
     .slice(0, 2)
     .toUpperCase();
   const monogramBg = getServiceMonogramStyle(entry.servico);
-  const siteUrl = getServiceUrl(entry);
-  const strength = estimatePasswordStrength(entry.senha, entry.id);
+  const siteUrl = isNote ? '' : getServiceUrl(entry);
+  const strength = isNote ? { cls: 'strong', bits: 0, label: '', color: '#22c55e', percent: 100 } : estimatePasswordStrength(entry.senha, entry.id);
   const remainingNow = 30 - (Math.floor(Date.now() / 1000) % 30);
-  const totpRaw = state.totpTokens[entry.id]?.code || '';
+  const totpRaw = !isNote ? (state.totpTokens[entry.id]?.code || '') : '';
   const totpFormatted = totpRaw
     ? (totpRaw.length === 6 ? `${totpRaw.slice(0, 3)} ${totpRaw.slice(3)}` : totpRaw)
     : '--- ---';
 
   if (badgeEl) {
     badgeEl.classList.remove('has-logo');
+    badgeEl.classList.toggle('is-note', isNote);
     badgeEl.style.background = monogramBg;
-    badgeEl.innerHTML = buildServiceBadgeInner(entry, initials);
+    badgeEl.innerHTML = isNote
+      ? '<svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>'
+      : buildServiceBadgeInner(entry, initials);
   }
   if (titleEl) titleEl.innerText = entry.servico || 'Sem título';
   if (metaEl) metaEl.innerText = entry.atualizado_em ? `Atualizado em ${entry.atualizado_em}` : (entry.criado_em || 'Protegido localmente');
@@ -3105,7 +3272,7 @@ function renderDetailDrawer(animate = false) {
   const categoria = (entry.categoria || 'Geral').trim() || 'Geral';
   const tags = Array.isArray(entry.tags) ? entry.tags : [];
   const customFields = Array.isArray(entry.custom_fields) ? entry.custom_fields : [];
-  const history = Array.isArray(entry.password_history) ? entry.password_history : [];
+  const history = !isNote && Array.isArray(entry.password_history) ? entry.password_history : [];
   const isTrashed = Boolean(entry.deleted_at);
 
   const btnEdit = document.getElementById('drawer-btn-edit');
@@ -3115,6 +3282,9 @@ function renderDetailDrawer(animate = false) {
     if (isTrashed) {
       btnAutotype.innerText = 'Restaurar da Lixeira';
       btnAutotype.onclick = (e) => restoreEntry(entry.id, e);
+    } else if (isNote) {
+      btnAutotype.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="9" y="9" width="13" height="13" rx="2" ry="2"/><path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/></svg> Copiar Nota Segura`;
+      btnAutotype.onclick = (e) => copyNoteContent(entry.id, e);
     } else {
       btnAutotype.innerHTML = `<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="2" y="4" width="20" height="16" rx="2"/><line x1="6" y1="8" x2="6.01" y2="8"/><line x1="10" y1="8" x2="10.01" y2="8"/><line x1="14" y1="8" x2="14.01" y2="8"/><line x1="18" y1="8" x2="18.01" y2="8"/><line x1="7" y1="16" x2="17" y2="16"/></svg> Auto-Type (Ctrl+Alt+V)`;
       btnAutotype.onclick = null;
@@ -3186,13 +3356,9 @@ function renderDetailDrawer(animate = false) {
       </div>`
     : '';
 
-  bodyEl.innerHTML = `
-    <div class="card-tags-row" style="margin-bottom: 0;">
-      <span class="folder-chip">📁 ${escapeHtml(categoria)}</span>
-      ${tags.map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`).join('')}
-      ${isTrashed ? `<span class="strength-pill weak"><span class="strength-dot"></span>Na Lixeira (${escapeHtml(entry.deleted_at)})</span>` : ''}
-    </div>
-
+  const loginFieldsHtml = isNote
+    ? ''
+    : `
     <div class="drawer-field-card">
       <div class="drawer-field-top">
         <span class="drawer-field-label">Usuário / E-mail</span>
@@ -3256,6 +3422,17 @@ function renderDetailDrawer(animate = false) {
           </div>`
         : ''
     }
+  `;
+
+  bodyEl.innerHTML = `
+    <div class="card-tags-row" style="margin-bottom: 0;">
+      ${isNote ? '<span class="note-type-pill">Nota Segura</span>' : ''}
+      <span class="folder-chip">📁 ${escapeHtml(categoria)}</span>
+      ${tags.map((t) => `<span class="tag-chip">#${escapeHtml(t)}</span>`).join('')}
+      ${isTrashed ? `<span class="strength-pill weak"><span class="strength-dot"></span>Na Lixeira (${escapeHtml(entry.deleted_at)})</span>` : ''}
+    </div>
+
+    ${loginFieldsHtml}
 
     ${customFieldsHtml}
 
@@ -3263,10 +3440,13 @@ function renderDetailDrawer(animate = false) {
       entry.notas
         ? `<div class="drawer-field-card">
             <div class="drawer-field-top">
-              <span class="drawer-field-label">Notas Seguras (Protegidas)</span>
-              <button type="button" class="btn-secondary" style="padding: 3px 9px; font-size: 10.5px;" onclick="toggleDrawerNotes()">
-                ${state.drawerNoteVisible ? 'Ocultar' : 'Revelar'}
-              </button>
+              <span class="drawer-field-label">${isNote ? 'Conteúdo da Nota Segura' : 'Notas Seguras (Protegidas)'}</span>
+              <div style="display: flex; gap: 6px;">
+                <button type="button" class="btn-secondary" style="padding: 3px 9px; font-size: 10.5px;" onclick="toggleDrawerNotes()">
+                  ${state.drawerNoteVisible ? 'Ocultar' : 'Revelar'}
+                </button>
+                <button type="button" class="btn-secondary" style="padding: 3px 9px; font-size: 10.5px;" onclick="copyNoteContent('${entry.id}', event)">Copiar</button>
+              </div>
             </div>
             ${
               state.drawerNoteVisible
@@ -3304,11 +3484,38 @@ function getQuickCommands() {
     {
       type: 'command',
       id: 'cmd-new',
-      title: 'Nova credencial',
+      title: 'Nova credencial (Login)',
       subtitle: 'Adicionar um novo login ou token 2FA ao cofre',
       tag: 'Ação',
       icon: '+',
-      run: () => openEntryModal(),
+      run: () => openEntryModal(null, 'login'),
+    },
+    {
+      type: 'command',
+      id: 'cmd-new-note',
+      title: 'Nova Nota Segura',
+      subtitle: 'Guardar documento, licença ou códigos confidenciais',
+      tag: 'Nota',
+      icon: '📄',
+      run: () => openEntryModal(null, 'note'),
+    },
+    {
+      type: 'command',
+      id: 'cmd-vaults',
+      title: 'Gerenciar Cofres (Alternar / Criar)',
+      subtitle: 'Trocar entre cofres separados ou criar novo cofre',
+      tag: 'Cofres',
+      icon: '🗄',
+      run: () => openVaultsModal(),
+    },
+    {
+      type: 'command',
+      id: 'cmd-change-master',
+      title: 'Alterar Senha Mestra',
+      subtitle: 'Re-criptografar o cofre ativo com nova senha mestra',
+      tag: 'Segurança',
+      icon: '🔑',
+      run: () => openChangeMasterModal(),
     },
     {
       type: 'command',
@@ -3415,15 +3622,18 @@ function renderCommandPalette(rawQuery) {
       );
     })
     .slice(0, 8)
-    .map((entry) => ({
-      type: 'entry',
-      id: entry.id,
-      entry,
-      title: entry.servico,
-      subtitle: entry.usuario || entry.url || 'Credencial protegida',
-      tag: entry.totp_secret ? '2FA' : 'Login',
-      icon: (entry.servico || 'AC').slice(0, 2).toUpperCase(),
-    }));
+    .map((entry) => {
+      const isNote = (entry.type || 'login') === 'note';
+      return {
+        type: 'entry',
+        id: entry.id,
+        entry,
+        title: entry.servico,
+        subtitle: isNote ? `Nota Segura • ${entry.categoria || 'Geral'}` : (entry.usuario || entry.url || 'Credencial protegida'),
+        tag: isNote ? 'Nota' : (entry.totp_secret ? '2FA' : 'Login'),
+        icon: isNote ? '📄' : (entry.servico || 'AC').slice(0, 2).toUpperCase(),
+      };
+    });
 
   const matchedCommands = getQuickCommands().filter((cmd) => {
     if (!q) return true;
@@ -3525,11 +3735,17 @@ function executePaletteItem(index, event = null) {
   }
 
   if (event && event.altKey) {
-    triggerAutoType(item.id);
+    if ((item.entry?.type || 'login') !== 'note') {
+      triggerAutoType(item.id);
+    }
     return;
   }
   if (event && event.shiftKey) {
-    copyPassword(item.id);
+    if ((item.entry?.type || 'login') === 'note') {
+      copyNoteContent(item.id);
+    } else {
+      copyPassword(item.id);
+    }
     return;
   }
 
@@ -3573,6 +3789,8 @@ async function loadAppVersionLabel() {
       if (sideVer) sideVer.innerText = `Vault Engine • v${res.version}`;
       const tagVer = document.getElementById('settings-version-tag');
       if (tagVer) tagVer.innerText = `v${res.version}`;
+      const authVer = document.getElementById('auth-version-tag');
+      if (authVer) authVer.innerText = `AegisCore v${res.version}`;
     }
   } catch (err) {
     // Silencioso
@@ -3818,3 +4036,317 @@ async function toggleFaviconsQuick() {
     3
   );
 }
+
+/* ==========================================================================
+   AegisCore v3.1.0 — Troca de Senha Mestra, Backup .aegis & Múltiplos Cofres
+   ========================================================================== */
+
+function openChangeMasterModal() {
+  closeSettingsModal();
+  const modal = document.getElementById('modal-change-master');
+  ['cm-current-pass', 'cm-new-pass', 'cm-confirm-pass'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const errBox = document.getElementById('cm-error');
+  if (errBox) errBox.style.display = 'none';
+  updateEntropyMeter('', 'cm-meter-fill', 'cm-meter-label', 'cm-meter-bits');
+  if (modal) modal.classList.add('active');
+  const cur = document.getElementById('cm-current-pass');
+  if (cur) cur.focus();
+}
+
+function closeChangeMasterModal() {
+  const modal = document.getElementById('modal-change-master');
+  if (modal) modal.classList.remove('active');
+}
+
+async function handleChangeMasterPassword(e) {
+  if (e) e.preventDefault();
+  const cur = document.getElementById('cm-current-pass')?.value || '';
+  const next = document.getElementById('cm-new-pass')?.value || '';
+  const conf = document.getElementById('cm-confirm-pass')?.value || '';
+  const errBox = document.getElementById('cm-error');
+
+  if (!cur || !next) {
+    showError(errBox, 'Preencha a senha atual e a nova senha mestra.');
+    return;
+  }
+  if (next !== conf) {
+    showError(errBox, 'A confirmação da nova senha não confere.');
+    return;
+  }
+  if (cur === next) {
+    showError(errBox, 'A nova senha mestra deve ser diferente da atual.');
+    return;
+  }
+
+  if (errBox) errBox.style.display = 'none';
+  const btn = document.getElementById('btn-submit-change-master');
+  if (btn) {
+    btn.disabled = true;
+    btn.innerText = 'Re-criptografando...';
+  }
+
+  try {
+    const res = await callApi('change_master_password', cur, next);
+    if (res && res.success) {
+      closeChangeMasterModal();
+      triggerToast('Senha Mestra alterada e cofre re-criptografado com sucesso!', 4);
+    } else {
+      showError(errBox, res?.error || 'Não foi possível alterar a senha mestra.');
+    }
+  } finally {
+    if (btn) {
+      btn.disabled = false;
+      btn.innerText = 'Re-criptografar Cofre';
+    }
+  }
+}
+
+async function handleExportAegisBackup() {
+  const useVaultKey = Boolean(document.getElementById('aegis-export-use-vault-key')?.checked);
+  const customPass = document.getElementById('aegis-export-pass')?.value || '';
+
+  if (!useVaultKey && !customPass) {
+    alert('Defina uma senha para proteger o arquivo .aegis ou marque para usar a senha atual do cofre.');
+    return;
+  }
+
+  const res = await callApi('export_aegis_backup', customPass, useVaultKey);
+  if (!res || res.cancelled) return;
+
+  if (res.success) {
+    const passInput = document.getElementById('aegis-export-pass');
+    if (passInput) passInput.value = '';
+    triggerToast(`Backup .aegis criptografado salvo (${res.count} itens)!`, 4);
+    closeIoModal();
+  } else {
+    alert(res.error || 'Falha ao exportar backup .aegis.');
+  }
+}
+
+async function handleImportAegisBackup() {
+  const passInput = document.getElementById('aegis-import-pass');
+  const modeSel = document.getElementById('aegis-import-mode');
+  const pass = passInput?.value || '';
+  const mode = modeSel?.value || 'merge';
+
+  if (!pass) {
+    showImportStatus('Digite a senha do backup .aegis antes de selecionar o arquivo.', true);
+    return;
+  }
+
+  if (mode === 'replace') {
+    const ok = confirm('Atenção: o modo "Substituir cofre atual" apagará os itens atuais em memória e os trocará pelos itens do backup .aegis. Deseja continuar?');
+    if (!ok) return;
+  }
+
+  const res = await callApi('import_aegis_backup', pass, mode);
+  if (!res || res.cancelled) return;
+
+  if (res.success) {
+    if (passInput) passInput.value = '';
+    state.entries = res.entries || [];
+    renderCards();
+    updateHealthHud();
+    refreshTotpTokens();
+    const msg =
+      mode === 'replace'
+        ? `Backup .aegis restaurado (${res.added} itens)!`
+        : `Backup .aegis mesclado: ${res.added} adicionados${res.skipped ? `, ${res.skipped} duplicados ignorados` : ''}.`;
+    triggerToast(msg, 4);
+    closeIoModal();
+  } else {
+    showImportStatus(res.error || 'Erro ao importar backup .aegis.', true);
+  }
+}
+
+function syncVaultSelectors() {
+  const vaults = Array.isArray(state.vaults) && state.vaults.length > 0
+    ? state.vaults
+    : [state.activeVault || { id: 'default', name: 'Cofre Principal', file: 'vault.enc' }];
+  const active = state.activeVault || vaults.find((v) => v.is_active) || vaults[0];
+
+  const sideName = document.getElementById('sidebar-active-vault-name');
+  if (sideName && active) sideName.innerText = active.name || 'Cofre Principal';
+
+  const fileTag = document.getElementById('auth-vault-file-tag');
+  if (fileTag && active) fileTag.innerText = active.file || 'vault.enc';
+
+  const authSelect = document.getElementById('auth-vault-select');
+  if (authSelect) {
+    authSelect.innerHTML = vaults
+      .map((v) => `<option value="${escapeAttr(v.id)}" ${active && v.id === active.id ? 'selected' : ''}>${escapeHtml(v.name)}</option>`)
+      .join('');
+  }
+}
+
+async function openVaultsModal() {
+  const res = await callApi('list_vaults');
+  if (res && res.success) {
+    state.vaults = res.vaults || [];
+    if (res.active_vault) state.activeVault = res.active_vault;
+    syncVaultSelectors();
+  }
+  renderVaultsList();
+  ['new-vault-name', 'new-vault-pass', 'new-vault-confirm'].forEach((id) => {
+    const el = document.getElementById(id);
+    if (el) el.value = '';
+  });
+  const errBox = document.getElementById('new-vault-error');
+  if (errBox) errBox.style.display = 'none';
+  updateEntropyMeter('', 'nv-meter-fill', 'nv-meter-label', 'nv-meter-bits');
+
+  const modal = document.getElementById('modal-vaults');
+  if (modal) modal.classList.add('active');
+}
+
+function closeVaultsModal() {
+  const modal = document.getElementById('modal-vaults');
+  if (modal) modal.classList.remove('active');
+}
+
+function renderVaultsList() {
+  const listEl = document.getElementById('vaults-list');
+  if (!listEl) return;
+
+  const vaults = state.vaults || [];
+  if (vaults.length === 0) {
+    listEl.innerHTML = '<div style="font-size: 12px; color: var(--text-muted); text-align: center; padding: 10px;">Nenhum cofre encontrado.</div>';
+    return;
+  }
+
+  listEl.innerHTML = vaults
+    .map((v) => {
+      const isActive = Boolean(v.is_active || (state.activeVault && state.activeVault.id === v.id));
+      return `
+        <div class="vault-item-row ${isActive ? 'active' : ''}">
+          <div class="vault-item-info">
+            <div class="vault-item-title-row">
+              <span class="vault-item-name">${escapeHtml(v.name)}</span>
+              ${isActive ? '<span class="badge-tag" style="background: rgba(34, 197, 94, 0.15); color: #4ade80;">Ativo</span>' : ''}
+            </div>
+            <div class="vault-item-file">${escapeHtml(v.file)} ${v.exists ? '' : '• não inicializado'}</div>
+          </div>
+          <div class="vault-item-actions">
+            ${
+              !isActive
+                ? `<button type="button" class="btn-primary" style="padding: 5px 10px; font-size: 11px;" onclick="handleSelectVault('${escapeAttr(v.id)}')">Alternar</button>`
+                : ''
+            }
+            <button type="button" class="btn-secondary" style="padding: 5px 9px; font-size: 11px;" onclick="handleRenameVault('${escapeAttr(v.id)}', '${escapeAttr(v.name)}')">Renomear</button>
+            ${
+              !v.is_default
+                ? `<button type="button" class="btn-danger-ghost" style="padding: 5px 8px; font-size: 11px;" title="Excluir cofre" onclick="handleDeleteVault('${escapeAttr(v.id)}', '${escapeAttr(v.name)}')">Excluir</button>`
+                : ''
+            }
+          </div>
+        </div>
+      `;
+    })
+    .join('');
+}
+
+window.handleSelectVault = async function (vaultId) {
+  if (!vaultId) return;
+  const res = await callApi('select_vault', vaultId);
+  if (!res || !res.success) {
+    alert(res?.error || 'Falha ao alternar de cofre.');
+    return;
+  }
+
+  state.vaults = res.vaults || [];
+  if (res.active_vault) state.activeVault = res.active_vault;
+  syncVaultSelectors();
+  closeVaultsModal();
+
+  // Tranca sessão na UI e exibe tela de desbloqueio (ou setup se o cofre ainda não existe)
+  await handleLock(false);
+
+  const panelUnlockWrap = document.getElementById('panel-unlock-wrap');
+  const panelUnlock = document.getElementById('panel-unlock');
+  const panelSetup = document.getElementById('panel-setup');
+  if (res.exists) {
+    if (panelUnlockWrap) panelUnlockWrap.style.display = 'flex';
+    if (panelUnlock) panelUnlock.style.display = 'block';
+    if (panelSetup) panelSetup.style.display = 'none';
+    document.getElementById('input-unlock-pass')?.focus();
+  } else {
+    if (panelUnlockWrap) panelUnlockWrap.style.display = 'none';
+    if (panelUnlock) panelUnlock.style.display = 'none';
+    if (panelSetup) panelSetup.style.display = 'block';
+    document.getElementById('input-setup-pass')?.focus();
+  }
+
+  triggerToast(`Cofre selecionado: ${state.activeVault?.name || 'Cofre'}`, 3);
+};
+
+async function handleCreateNamedVault(e) {
+  if (e) e.preventDefault();
+  const name = (document.getElementById('new-vault-name')?.value || '').trim();
+  const pass = document.getElementById('new-vault-pass')?.value || '';
+  const conf = document.getElementById('new-vault-confirm')?.value || '';
+  const errBox = document.getElementById('new-vault-error');
+
+  if (!name) {
+    showError(errBox, 'Informe um nome para o novo cofre.');
+    return;
+  }
+  if (!pass) {
+    showError(errBox, 'Defina uma senha mestra para o novo cofre.');
+    return;
+  }
+  if (pass !== conf) {
+    showError(errBox, 'As senhas digitadas não conferem.');
+    return;
+  }
+
+  if (errBox) errBox.style.display = 'none';
+  const res = await callApi('create_named_vault', name, pass);
+  if (res && res.success) {
+    state.entries = res.entries || [];
+    if (res.active_vault) state.activeVault = res.active_vault;
+    if (res.vaults) state.vaults = res.vaults;
+    syncVaultSelectors();
+    closeVaultsModal();
+    showDashboard();
+    triggerToast(`Novo cofre "${name}" criado e aberto!`, 4);
+  } else {
+    showError(errBox, res?.error || 'Falha ao criar novo cofre.');
+  }
+}
+
+window.handleRenameVault = async function (vaultId, currentName) {
+  const nextName = prompt('Novo nome do cofre:', currentName || '');
+  if (!nextName || !nextName.trim() || nextName.trim() === currentName) return;
+  const res = await callApi('rename_vault', vaultId, nextName.trim());
+  if (res && res.success) {
+    state.vaults = res.vaults || [];
+    if (res.active_vault) state.activeVault = res.active_vault;
+    syncVaultSelectors();
+    renderVaultsList();
+    triggerToast('Cofre renomeado com sucesso', 3);
+  } else {
+    alert(res?.error || 'Erro ao renomear cofre.');
+  }
+};
+
+window.handleDeleteVault = async function (vaultId, vaultName) {
+  const ok = confirm(`Tem certeza que deseja excluir o cofre "${vaultName}" e seu arquivo criptografado em disco? Esta ação é irreversível.`);
+  if (!ok) return;
+  const res = await callApi('delete_vault', vaultId, true);
+  if (res && res.success) {
+    state.vaults = res.vaults || [];
+    if (res.active_vault) state.activeVault = res.active_vault;
+    syncVaultSelectors();
+    renderVaultsList();
+    if (res.was_active) {
+      closeVaultsModal();
+      await handleLock(false);
+    }
+    triggerToast(`Cofre "${vaultName}" excluído`, 3);
+  } else {
+    alert(res?.error || 'Erro ao excluir cofre.');
+  }
+};

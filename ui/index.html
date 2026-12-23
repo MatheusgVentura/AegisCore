@@ -23,9 +23,22 @@
         <img src="logo.png" class="aegis-logo-img" alt="AegisCore">
         <div class="aegis-brand-text">
           <div class="aegis-title">AegisCore</div>
-          <div class="aegis-subtitle" id="sidebar-app-version">Vault Engine • v3.0.0</div>
+          <div class="aegis-subtitle" id="sidebar-app-version">Vault Engine • v3.1.0</div>
         </div>
       </div>
+
+      <!-- Seletor de Cofre Ativo (Múltiplos Cofres v3.1) -->
+      <button type="button" class="vault-switcher-btn" id="btn-sidebar-vault-switcher" title="Alternar ou gerenciar cofres">
+        <span class="vault-switcher-left">
+          <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2" style="flex-shrink: 0;">
+            <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+          </svg>
+          <span class="vault-switcher-name" id="sidebar-active-vault-name">Cofre Principal</span>
+        </span>
+        <svg class="vault-switcher-chevron" width="12" height="12" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+          <polyline points="6 9 12 15 18 9"/>
+        </svg>
+      </button>
 
       <!-- Navegação Principal -->
       <div class="nav-section">
@@ -35,9 +48,18 @@
             <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
               <rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/>
             </svg>
-            <span>Todas as credenciais</span>
+            <span>Todos os itens</span>
           </div>
           <span class="nav-badge" id="nav-count-total">0</span>
+        </div>
+        <div class="nav-item" data-category="notes">
+          <div class="nav-item-left">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+              <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/>
+            </svg>
+            <span>Notas Seguras</span>
+          </div>
+          <span class="nav-badge" id="nav-count-notes">0</span>
         </div>
         <div class="nav-item" data-category="favorites">
           <div class="nav-item-left">
@@ -156,7 +178,7 @@
           <span class="eco-dot online"></span>
           <span>100% Offline • Zero Telemetria</span>
         </div>
-        <div class="auth-version-pill" id="auth-version-tag">AegisCore v3.0.0</div>
+        <div class="auth-version-pill" id="auth-version-tag">AegisCore v3.1.0</div>
       </div>
       
       <!-- Painel de Desbloqueio -->
@@ -166,11 +188,18 @@
           <div class="auth-title">AegisCore</div>
           <div class="auth-subtitle">Insira sua senha mestra para descriptografar o cofre.</div>
 
+          <div class="auth-vault-bar">
+            <select id="auth-vault-select" class="input-styled select-styled auth-vault-select" title="Selecionar cofre">
+              <option value="default">Cofre Principal</option>
+            </select>
+            <button type="button" class="btn-secondary auth-new-vault-btn" id="btn-auth-new-vault" title="Criar novo cofre independente">+ Cofre</button>
+          </div>
+
           <form id="unlock-form" onsubmit="return false;">
             <div class="form-field">
               <div class="auth-label-row">
                 <label class="field-label" style="margin-bottom: 0;">Senha Mestra do Cofre</label>
-                <span class="auth-file-tag">vault.enc</span>
+                <span class="auth-file-tag" id="auth-vault-file-tag">vault.enc</span>
               </div>
               <div class="field-input-box">
                 <input type="password" id="input-unlock-pass" class="input-styled" placeholder="Digite sua senha mestra..." autofocus autocomplete="off">
@@ -518,9 +547,22 @@
 
       <form id="entry-form" onsubmit="return false;">
         <input type="hidden" id="entry-id">
+        <input type="hidden" id="entry-type" value="login">
+
+        <!-- Seletor de Tipo de Item (Login vs Nota Segura) -->
+        <div class="entry-type-switcher" id="entry-type-switcher" role="group" aria-label="Tipo de item">
+          <button type="button" class="entry-type-btn active" data-entry-type="login">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><rect x="3" y="11" width="18" height="11" rx="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/></svg>
+            Login / Credencial
+          </button>
+          <button type="button" class="entry-type-btn" data-entry-type="note">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/><polyline points="14 2 14 8 20 8"/><line x1="16" y1="13" x2="8" y2="13"/><line x1="16" y1="17" x2="8" y2="17"/></svg>
+            Nota Segura
+          </button>
+        </div>
 
         <div class="form-field">
-          <label class="field-label">Serviço ou plataforma</label>
+          <label class="field-label" id="entry-service-label">Serviço ou plataforma</label>
           <input type="text" id="entry-service" class="input-styled" placeholder="ex: Google, GitHub, Microsoft Azure, AWS..." required>
         </div>
 
@@ -536,6 +578,7 @@
               <option value="Servidores / Dev"></option>
               <option value="Jogos"></option>
               <option value="Pessoal"></option>
+              <option value="Documentos"></option>
             </datalist>
           </div>
 
@@ -545,17 +588,17 @@
           </div>
         </div>
 
-        <div class="form-field">
+        <div class="form-field" id="entry-field-username">
           <label class="field-label">Usuário ou e-mail</label>
           <input type="text" id="entry-username" class="input-styled" placeholder="ex: usuario@empresa.com">
         </div>
 
-        <div class="form-field">
+        <div class="form-field" id="entry-field-url">
           <label class="field-label">Website / URL de Login (opcional)</label>
           <input type="text" id="entry-url" class="input-styled" placeholder="ex: https://mail.google.com ou hackerone.com">
         </div>
 
-        <div class="form-field">
+        <div class="form-field" id="entry-field-password">
           <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 6px;">
             <label class="field-label" style="margin-bottom: 0;">Senha</label>
             <button type="button" class="btn-ghost" id="btn-modal-quick-gen" style="padding: 2px 6px; font-size: 11px; color: var(--gold-primary);">
@@ -563,7 +606,7 @@
             </button>
           </div>
           <div class="field-input-box">
-            <input type="password" id="entry-password" class="input-styled" placeholder="Digite ou gere a senha..." required>
+            <input type="password" id="entry-password" class="input-styled" placeholder="Digite ou gere a senha...">
             <button type="button" class="btn-icon-btn" id="btn-toggle-entry-pass" style="position: absolute; right: 6px;">
               <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M1 12s4-8 11-8 11 8 11 8-4 8-11 8-11-8-11-8z"/><circle cx="12" cy="12" r="3"/></svg>
             </button>
@@ -577,7 +620,7 @@
           </div>
         </div>
 
-        <div class="form-field">
+        <div class="form-field" id="entry-field-totp">
           <label class="field-label" style="display: flex; justify-content: space-between; align-items: center;">
             <span>Chave Secreta 2FA / TOTP (opcional)</span>
             <span style="font-size: 10px; color: var(--gold-primary); text-transform: uppercase; letter-spacing: 0.5px;">Autenticador 6 Dígitos</span>
@@ -591,7 +634,7 @@
         </div>
 
         <div class="form-field">
-          <label class="field-label">Notas ou observações adicionais</label>
+          <label class="field-label" id="entry-notes-label">Notas ou observações adicionais</label>
           <textarea id="entry-notes" class="input-styled textarea-styled" rows="3" placeholder="Anotações livres, servidores, instruções ou códigos de recuperação..."></textarea>
         </div>
 
@@ -771,7 +814,20 @@
 
         <div id="import-status" style="margin-top: 14px; display: none;" class="auth-error-box"></div>
 
-        <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px; margin-top: 14px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+        <div style="background: linear-gradient(135deg, rgba(196, 155, 89, 0.10), rgba(15, 13, 9, 0.92)); border: 1px solid rgba(196, 155, 89, 0.32); border-radius: 8px; padding: 14px; margin-top: 14px;">
+          <div style="font-size: 12.5px; font-weight: 700; color: var(--gold-light); margin-bottom: 4px;">Importar Backup Criptografado Portátil (.aegis)</div>
+          <div style="font-size: 11px; color: var(--text-secondary); margin-bottom: 10px;">Restaura logins, Notas Seguras, tags, campos customizados e histórico protegidos por Argon2id + AES-256-GCM.</div>
+          <div class="aegis-io-row">
+            <input type="password" id="aegis-import-pass" class="input-styled" placeholder="Senha do backup .aegis..." autocomplete="off">
+            <select id="aegis-import-mode" class="input-styled select-styled" style="width: auto; min-width: 155px;">
+              <option value="merge">Mesclar (sem duplicar)</option>
+              <option value="replace">Substituir cofre atual</option>
+            </select>
+            <button type="button" class="btn-primary" id="btn-import-aegis" style="flex-shrink: 0;">Importar .aegis</button>
+          </div>
+        </div>
+
+        <div style="background: var(--bg-card); border: 1px solid var(--border-subtle); border-radius: 8px; padding: 14px; margin-top: 12px; display: flex; align-items: center; justify-content: space-between; gap: 12px;">
           <div>
             <div style="font-size: 12.5px; font-weight: 600; color: var(--gold-sand);">Restaurar Cofre Criptografado (.enc)</div>
             <div style="font-size: 11px; color: var(--text-muted); margin-top: 2px;">Substitui o cofre atual por um backup <code>vault.enc</code> salvo no Google Drive ou pendrive.</div>
@@ -806,6 +862,28 @@
               Desativar
             </button>
           </div>
+        </div>
+
+        <!-- Card: Exportar Backup Portátil Criptografado (.aegis) -->
+        <div style="background: var(--bg-card); border: 1px solid rgba(196, 155, 89, 0.3); border-radius: 8px; padding: 15px; margin-bottom: 14px;">
+          <div style="display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 4px;">
+            <div style="font-size: 13px; font-weight: 700; color: var(--gold-light);">Backup Portátil Criptografado (.aegis)</div>
+            <span class="badge-tag">AES-256-GCM</span>
+          </div>
+          <div style="font-size: 11.5px; color: var(--text-secondary); line-height: 1.45; margin-bottom: 10px;">
+            Exporta todo o cofre (logins, Notas Seguras, tags, histórico e campos) em um único arquivo <code>.aegis</code> criptografado para transporte seguro.
+          </div>
+          <label class="checkbox-label" style="margin-bottom: 8px;">
+            <input type="checkbox" id="aegis-export-use-vault-key" checked>
+            Usar a mesma Senha Mestra do cofre atual
+          </label>
+          <div id="aegis-export-custom-pass-wrap" style="display: none; margin-bottom: 10px;">
+            <input type="password" id="aegis-export-pass" class="input-styled" placeholder="Defina uma senha própria para este arquivo .aegis..." autocomplete="off">
+          </div>
+          <button type="button" class="btn-primary" style="width: 100%; justify-content: center;" id="btn-export-aegis">
+            <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/></svg>
+            Exportar Backup Criptografado (.aegis)
+          </button>
         </div>
 
         <div class="io-warning-banner" style="display: flex; align-items: center; gap: 8px;">
@@ -898,6 +976,17 @@
             <span class="field-hint">
               Tempo decorrido até que senhas e códigos 2FA copiados sejam apagados automaticamente da memória do sistema.
             </span>
+          </div>
+
+          <div class="form-field" style="padding-top: 12px; border-top: 1px solid var(--border-subtle);">
+            <label class="field-label settings-label-row">
+              <span>Senha Mestra do Cofre Ativo</span>
+              <span class="badge-tag">Argon2id</span>
+            </label>
+            <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 6px;">
+              <span class="field-hint" style="margin-top: 0;">Re-criptografa o cofre inteiro atomicamente com novo salt aleatório de 16 bytes.</span>
+              <button type="button" class="btn-secondary" id="btn-open-change-master" style="flex-shrink: 0;">Alterar Senha Mestra</button>
+            </div>
           </div>
         </div>
 
@@ -1019,7 +1108,7 @@
           <div class="form-field">
             <label class="field-label settings-label-row">
               <span>Atualizações do AegisCore</span>
-              <span class="badge-tag" id="settings-version-tag">v3.0.0</span>
+              <span class="badge-tag" id="settings-version-tag">v3.1.0</span>
             </label>
             <label class="checkbox-label" style="margin-top: 6px;">
               <input type="checkbox" id="setting-auto-check-updates" checked>
@@ -1193,6 +1282,103 @@
         <button type="button" class="btn-ghost" id="btn-update-open-github">Ver no GitHub</button>
         <button type="button" class="btn-secondary" id="btn-update-later">Depois</button>
         <button type="button" class="btn-primary" id="btn-update-install">Baixar e Atualizar Agora</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Modal: Alterar Senha Mestra (v3.1.0) -->
+  <div class="modal-backdrop" id="modal-change-master">
+    <div class="modal-content" style="width: 440px;">
+      <div class="modal-header-row">
+        <div class="modal-heading" style="display: flex; align-items: center; gap: 8px;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2">
+            <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+          </svg>
+          Alterar Senha Mestra
+        </div>
+        <button class="btn-icon-btn" id="btn-close-change-master">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+      <form id="change-master-form" onsubmit="return false;">
+        <div class="form-field">
+          <label class="field-label">Senha Mestra Atual</label>
+          <input type="password" id="cm-current-pass" class="input-styled" placeholder="Digite sua senha atual..." autocomplete="off">
+        </div>
+        <div class="form-field">
+          <label class="field-label">Nova Senha Mestra</label>
+          <input type="password" id="cm-new-pass" class="input-styled" placeholder="Escolha uma nova senha forte..." autocomplete="off">
+          <div class="entropy-track" style="margin-top: 6px;">
+            <div class="entropy-fill" id="cm-meter-fill"></div>
+          </div>
+          <div class="entropy-caption">
+            <span id="cm-meter-label">Força: N/A</span>
+            <span id="cm-meter-bits">0 bits</span>
+          </div>
+        </div>
+        <div class="form-field">
+          <label class="field-label">Confirmar Nova Senha Mestra</label>
+          <input type="password" id="cm-confirm-pass" class="input-styled" placeholder="Repita a nova senha..." autocomplete="off">
+        </div>
+        <div class="auth-error-box" id="cm-error"></div>
+        <div class="modal-actions-row">
+          <button type="button" class="btn-ghost" id="btn-cancel-change-master">Cancelar</button>
+          <button type="submit" class="btn-primary" id="btn-submit-change-master">Re-criptografar Cofre</button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- Modal: Gerenciar Múltiplos Cofres (v3.1.0) -->
+  <div class="modal-backdrop" id="modal-vaults">
+    <div class="modal-content" style="width: 500px; max-height: 86vh; overflow-y: auto;">
+      <div class="modal-header-row">
+        <div class="modal-heading" style="display: flex; align-items: center; gap: 8px;">
+          <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="var(--gold-primary)" stroke-width="2">
+            <ellipse cx="12" cy="5" rx="9" ry="3"/><path d="M21 12c0 1.66-4 3-9 3s-9-1.34-9-3"/><path d="M3 5v14c0 1.66 4 3 9 3s9-1.34 9-3V5"/>
+          </svg>
+          Gerenciar Cofres
+        </div>
+        <button class="btn-icon-btn" id="btn-close-vaults-modal">
+          <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><line x1="18" y1="6" x2="6" y2="18"/><line x1="6" y1="6" x2="18" y2="18"/></svg>
+        </button>
+      </div>
+
+      <div style="font-size: 12px; color: var(--text-secondary); margin-bottom: 12px;">
+        Mantenha cofres isolados (ex: <strong>Pessoal</strong>, <strong>Trabalho</strong>), cada um com seu arquivo criptografado e Senha Mestra independente.
+      </div>
+
+      <div class="vaults-list" id="vaults-list">
+        <!-- Renderizado via JS -->
+      </div>
+
+      <div class="new-vault-section">
+        <div class="new-vault-heading">Criar Novo Cofre</div>
+        <form id="new-vault-form" onsubmit="return false;">
+          <div class="form-field">
+            <label class="field-label">Nome do Cofre</label>
+            <input type="text" id="new-vault-name" class="input-styled" placeholder="ex: Trabalho, Empresa, Pessoal..." autocomplete="off">
+          </div>
+          <div class="form-field">
+            <label class="field-label">Senha Mestra do Novo Cofre</label>
+            <input type="password" id="new-vault-pass" class="input-styled" placeholder="Defina uma senha forte..." autocomplete="off">
+            <div class="entropy-track" style="margin-top: 6px;">
+              <div class="entropy-fill" id="nv-meter-fill"></div>
+            </div>
+            <div class="entropy-caption">
+              <span id="nv-meter-label">Força: N/A</span>
+              <span id="nv-meter-bits">0 bits</span>
+            </div>
+          </div>
+          <div class="form-field">
+            <label class="field-label">Confirmar Senha Mestra</label>
+            <input type="password" id="new-vault-confirm" class="input-styled" placeholder="Repita a senha mestra..." autocomplete="off">
+          </div>
+          <div class="auth-error-box" id="new-vault-error"></div>
+          <button type="submit" class="btn-primary" style="width: 100%; justify-content: center;" id="btn-create-named-vault">
+            + Criar e Abrir Novo Cofre
+          </button>
+        </form>
       </div>
     </div>
   </div>
