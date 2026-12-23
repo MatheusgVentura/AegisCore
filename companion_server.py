@@ -12,7 +12,7 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from typing import Any, Callable
 import vault_core
 
-VERSION = "3.0.0"
+VERSION = "3.1.0"
 
 
 class CompanionRequestHandler(BaseHTTPRequestHandler):
@@ -149,6 +149,8 @@ class CompanionRequestHandler(BaseHTTPRequestHandler):
             matching_entries = []
 
             for item in entries:
+                if item.get("type", "login") != "login":
+                    continue
                 if vault_core.casar_dominio(url, item.get("url"), item.get("servico", "")):
                     # Higienização: NUNCA expor senha na consulta simples de listagem
                     matching_entries.append({
@@ -174,7 +176,7 @@ class CompanionRequestHandler(BaseHTTPRequestHandler):
             entry_id = str(data.get("id") or "").strip()
             entry = provider.get_entry_by_id(entry_id) if provider else None
 
-            if not entry:
+            if not entry or entry.get("type", "login") != "login":
                 self._send_json({"success": False, "error": "Credencial não encontrada."}, 404)
                 return
 

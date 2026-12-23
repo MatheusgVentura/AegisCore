@@ -50,25 +50,42 @@ class VaultApi:
         """Define callback de encerramento gracioso (ex: usado pelo Auto-Updater)."""
         self._exit_callback = callback
 
+    def _get_active_vault(self) -> dict:
+        """Retorna os metadados e o caminho em disco do cofre atualmente ativo."""
+        return vault_core.obter_cofre_ativo()
+
+    def _get_active_vault_path(self) -> str:
+        """Retorna o caminho absoluto do arquivo .enc do cofre ativo."""
+        return self._get_active_vault()["path"]
+
     def check_vault_status(self) -> dict:
-        """Verifica se o cofre local já foi criado no disco."""
-        exists = os.path.exists(vault_core.VAULT_FILE)
+        """Verifica se o cofre ativo já foi criado no disco e lista cofres disponíveis."""
+        active = self._get_active_vault()
+        vaults = vault_core.listar_cofres()
         return {
-            "exists": exists,
+            "exists": active["exists"],
             "unlocked": len(self._chave) > 0,
+            "active_vault": active,
+            "vaults": vaults,
         }
 
     def unlock_vault(self, senha_mestra: str) -> dict:
-        """Descriptografa o cofre usando a senha mestra."""
+        """Descriptografa o cofre ativo usando a senha mestra."""
         if not senha_mestra:
             return {"success": False, "error": "Senha mestra não pode ser vazia."}
 
+        active = self._get_active_vault()
         try:
-            cofre, chave, salt = vault_core.carregar_cofre(senha_mestra)
+            cofre, chave, salt = vault_core.carregar_cofre(senha_mestra, vault_path=active["path"])
             self._cofre = cofre
             self._chave = chave
             self._salt = salt
-            return {"success": True, "entries": self._cofre}
+            return {
+                "success": True,
+                "entries": self._cofre,
+                "active_vault": active,
+                "vaults": vault_core.listar_cofres(),
+            }
         except InvalidTag:
             return {
                 "success": False,
@@ -80,16 +97,22 @@ class VaultApi:
             return {"success": False, "error": f"Erro ao descriptografar: {str(e)}"}
 
     def create_vault(self, senha_mestra: str) -> dict:
-        """Inicializa um novo cofre com senha mestra confirmada."""
+        """Inicializa o cofre ativo com senha mestra confirmada."""
         if not senha_mestra:
             return {"success": False, "error": "A senha mestra não pode ser vazia."}
 
+        active = self._get_active_vault()
         try:
-            cofre, chave, salt = vault_core.inicializar_novo_cofre(senha_mestra)
+            cofre, chave, salt = vault_core.inicializar_novo_cofre(senha_mestra, vault_path=active["path"])
             self._cofre = cofre
             self._chave = chave
             self._salt = salt
-            return {"success": True, "entries": self._cofre}
+            return {
+                "success": True,
+                "entries": self._cofre,
+                "active_vault": self._get_active_vault(),
+                "vaults": vault_core.listar_cofres(),
+            }
         except Exception as e:
             return {"success": False, "error": f"Erro ao criar cofre: {str(e)}"}
 
@@ -132,6 +155,9 @@ class VaultApi:
         if not entry:
             return {"success": False, "error": "Credencial não encontrada no cofre."}
 
+        if entry.get("type", "login") != "login":
+            return {"success": False, "error": "Auto-Type está disponível apenas para credenciais de login."}
+
         self._last_selected_entry_id = target_id
 
         settings = vault_core.carregar_configuracoes()
@@ -173,12 +199,14 @@ class VaultApi:
             return {"success": False, "error": "Dados inválidos."}
 
         entry_id = entry_data.get("id")
+        raw_type = str(entry_data.get("type") or "login").strip().lower()
+        item_type = raw_type if raw_type in ("login", "note") else "login"
         servico = str(entry_data.get("servico") or "").strip()
-        usuario = str(entry_data.get("usuario") or "").strip()
-        senha = str(entry_data.get("senha") or "")
-        url = str(entry_data.get("url") or "").strip()
+        usuario = "" if item_type == "note" else str(entry_data.get("usuario") or "").strip()
+        senha = "" if item_type == "note" else str(entry_data.get("senha") or "")
+        url = "" if item_type == "note" else str(entry_data.get("url") or "").strip()
         notas = str(entry_data.get("notas") or "").strip()
-        totp_secret = str(entry_data.get("totp_secret") or "").strip()
+        totp_secret = "" if item_type == "note" else str(entry_data.get("totp_secret") or "").strip()
         categoria = str(entry_data.get("categoria") or "Geral").strip() or "Geral"
 
         raw_tags = entry_data.get("tags")
@@ -206,8 +234,12 @@ class VaultApi:
                         "sensitive": bool(cf.get("sensitive", False)),
                     })
 
-        if not servico or not senha:
-            return {"success": False, "error": "Serviço e Senha são obrigatórios."}
+        if item_type == "note":
+            if not servico or not notas:
+                return {"success": False, "error": "Título e conteúdo da Nota Segura são obrigatórios."}
+        else:
+            if not servico or not senha:
+                return {"success": False, "error": "Serviço e Senha são obrigatórios."}
 
         agora = datetime.now().strftime("%d/%m/%Y %H:%M")
 
@@ -216,11 +248,13 @@ class VaultApi:
             encontrado = False
             for item in self._cofre:
                 if item["id"] == entry_id:
-                    senha_anterior = str(item.get("senha") or "")
-                    if senha_anterior and senha_anterior != senha:
-                        hist = list(item.get("password_history") or [])
-                        hist.insert(0, {"senha": senha_anterior, "alterada_em": agora})
-                        item["password_history"] = hist[:10]
+                    item["type"] = item_type
+                    if item_type == "login":
+                        senha_anterior = str(item.get("senha") or "")
+                        if senha_anterior and senha_anterior != senha:
+                            hist = list(item.get("password_history") or [])
+                            hist.insert(0, {"senha": senha_anterior, "alterada_em": agora})
+                            item["password_history"] = hist[:10]
                     item["servico"] = servico
                     item["usuario"] = usuario
                     item["senha"] = senha
@@ -241,6 +275,7 @@ class VaultApi:
             # Novo registro
             novo = {
                 "id": uuid.uuid4().hex[:12],
+                "type": item_type,
                 "servico": servico,
                 "usuario": usuario,
                 "senha": senha,
@@ -260,7 +295,7 @@ class VaultApi:
 
         # Salva atomicamente no disco
         try:
-            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt, vault_path=self._get_active_vault_path())
             return {"success": True, "entries": self._cofre}
         except Exception as e:
             return {"success": False, "error": f"Falha ao persistir cofre: {str(e)}"}
@@ -294,7 +329,7 @@ class VaultApi:
             return {"success": False, "error": "Credencial não encontrada."}
 
         try:
-            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt, vault_path=self._get_active_vault_path())
             return {"success": True, "entries": self._cofre}
         except Exception as e:
             return {"success": False, "error": f"Falha ao persistir favorito: {str(e)}"}
@@ -321,7 +356,7 @@ class VaultApi:
         self._cofre = nova_ordem
 
         try:
-            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt, vault_path=self._get_active_vault_path())
             return {"success": True, "entries": self._cofre}
         except Exception as e:
             return {"success": False, "error": f"Falha ao persistir nova ordem: {str(e)}"}
@@ -346,7 +381,7 @@ class VaultApi:
             self._last_selected_entry_id = None
 
         try:
-            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt, vault_path=self._get_active_vault_path())
             return {"success": True, "entries": self._cofre}
         except Exception as e:
             return {"success": False, "error": f"Falha ao mover para a lixeira: {str(e)}"}
@@ -367,7 +402,7 @@ class VaultApi:
             return {"success": False, "error": "Credencial não encontrada na lixeira."}
 
         try:
-            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt, vault_path=self._get_active_vault_path())
             return {"success": True, "entries": self._cofre}
         except Exception as e:
             return {"success": False, "error": f"Falha ao restaurar credencial: {str(e)}"}
@@ -382,7 +417,7 @@ class VaultApi:
         removidos = antes - len(self._cofre)
 
         try:
-            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt, vault_path=self._get_active_vault_path())
             return {"success": True, "removed": removidos, "entries": self._cofre}
         except Exception as e:
             return {"success": False, "error": f"Falha ao esvaziar lixeira: {str(e)}"}
@@ -397,7 +432,7 @@ class VaultApi:
             self._last_selected_entry_id = None
 
         try:
-            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt, vault_path=self._get_active_vault_path())
             return {"success": True, "entries": self._cofre}
         except Exception as e:
             return {"success": False, "error": f"Falha ao persistir cofre: {str(e)}"}
@@ -670,7 +705,7 @@ class VaultApi:
 
         self._cofre.extend(novos_itens)
         try:
-            vault_core.salvar_cofre(self._cofre, self._chave, self._salt)
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt, vault_path=self._get_active_vault_path())
             return {"success": True, "count": count, "entries": self._cofre}
         except Exception as e:
             return {"success": False, "error": f"Falha ao persistir dados importados: {str(e)}"}
@@ -749,7 +784,7 @@ class VaultApi:
                 return {"success": False, "error": "Pasta selecionada inválida."}
 
             vault_core.salvar_configuracoes({"auto_backup_dir": folder_path})
-            mirror_res = vault_core.espelhar_backup_criptografado(vault_core.VAULT_FILE, folder_path)
+            mirror_res = vault_core.espelhar_backup_criptografado(self._get_active_vault_path(), folder_path)
             settings = vault_core.carregar_configuracoes()
             return {
                 "success": True,
@@ -775,7 +810,7 @@ class VaultApi:
         folder = str(cfg.get("auto_backup_dir") or "").strip()
         if not folder:
             return {"success": False, "error": "Nenhuma pasta de backup automático configurada."}
-        return vault_core.espelhar_backup_criptografado(vault_core.VAULT_FILE, folder)
+        return vault_core.espelhar_backup_criptografado(self._get_active_vault_path(), folder)
 
     def restore_vault_from_file(self) -> dict:
         """
@@ -804,26 +839,225 @@ class VaultApi:
             if len(data) < 44:
                 return {"success": False, "error": "Arquivo inválido ou corrompido (não é um cofre AegisCore válido)."}
 
-            os.makedirs(os.path.dirname(os.path.abspath(vault_core.VAULT_FILE)), exist_ok=True)
-            if os.path.exists(vault_core.VAULT_FILE):
+            target_vault = self._get_active_vault_path()
+            os.makedirs(os.path.dirname(os.path.abspath(target_vault)), exist_ok=True)
+            if os.path.exists(target_vault):
                 try:
                     import shutil
-                    shutil.copy2(vault_core.VAULT_FILE, f"{vault_core.VAULT_FILE}.pre-restore.bak")
+                    shutil.copy2(target_vault, f"{target_vault}.pre-restore.bak")
                 except Exception:
                     pass
 
-            temp_path = f"{vault_core.VAULT_FILE}.restore.tmp"
+            temp_path = f"{target_vault}.restore.tmp"
             with open(temp_path, "wb") as dst:
                 dst.write(data)
                 dst.flush()
                 os.fsync(dst.fileno())
-            os.replace(temp_path, vault_core.VAULT_FILE)
+            os.replace(temp_path, target_vault)
 
             # Bloqueia sessão atual para exigir a senha mestra do cofre restaurado
             self.lock_vault()
             return {"success": True}
         except Exception as e:
             return {"success": False, "error": f"Erro ao restaurar cofre: {str(e)}"}
+
+    def change_master_password(self, current_password: str, new_password: str) -> dict:
+        """Re-deriva a chave Argon2id com novo salt e re-criptografa o cofre ativo atomicamente."""
+        if not self._chave:
+            return {"success": False, "error": "Cofre bloqueado."}
+        if not current_password or not new_password:
+            return {"success": False, "error": "Informe a senha mestra atual e a nova senha."}
+
+        active_path = self._get_active_vault_path()
+        try:
+            _, nova_chave, novo_salt = vault_core.alterar_senha_mestra(
+                current_password,
+                new_password,
+                vault_path=active_path,
+            )
+            self._chave = nova_chave
+            self._salt = novo_salt
+            return {"success": True}
+        except InvalidTag:
+            return {"success": False, "error": "Senha mestra atual incorreta."}
+        except Exception as e:
+            return {"success": False, "error": f"Erro ao alterar senha mestra: {str(e)}"}
+
+    def export_aegis_backup(self, backup_password: str = "", use_vault_key: bool = True) -> dict:
+        """Exporta o cofre atual em formato binário criptografado portátil (.aegis)."""
+        if not self._chave:
+            return {"success": False, "error": "Cofre bloqueado."}
+        if not self._window:
+            return {"success": False, "error": "Janela indisponível."}
+
+        if not use_vault_key and not str(backup_password or ""):
+            return {"success": False, "error": "Informe uma senha para proteger o backup .aegis."}
+
+        active = self._get_active_vault()
+        safe_name = "".join(c if c.isalnum() or c in ("-", "_") else "-" for c in active["name"]).strip("-") or "Cofre"
+        default_name = f"AegisCore-{safe_name}-{datetime.now().strftime('%Y%m%d-%H%M%S')}.aegis"
+        file_types = ("Backup Criptografado AegisCore (*.aegis)", "Todos os arquivos (*.*)")
+
+        try:
+            save_path = self._window.create_file_dialog(
+                webview.SAVE_DIALOG,
+                save_filename=default_name,
+                file_types=file_types,
+            )
+            if not save_path:
+                return {"cancelled": True}
+            if isinstance(save_path, (list, tuple)):
+                save_path = save_path[0]
+
+            if not str(save_path).lower().endswith(".aegis"):
+                save_path = f"{save_path}.aegis"
+
+            if use_vault_key:
+                raw_bytes = vault_core.exportar_backup_aegis(
+                    self._cofre,
+                    vault_name=active["name"],
+                    chave_existente=self._chave,
+                    salt_existente=self._salt,
+                )
+            else:
+                raw_bytes = vault_core.exportar_backup_aegis(
+                    self._cofre,
+                    senha_backup=str(backup_password),
+                    vault_name=active["name"],
+                )
+
+            temp_path = f"{save_path}.tmp"
+            with open(temp_path, "wb") as f:
+                f.write(raw_bytes)
+                f.flush()
+                os.fsync(f.fileno())
+            os.replace(temp_path, save_path)
+
+            return {"success": True, "path": save_path, "count": len(self._cofre)}
+        except Exception as e:
+            return {"success": False, "error": f"Erro ao exportar backup .aegis: {str(e)}"}
+
+    def import_aegis_backup(self, backup_password: str, mode: str = "merge") -> dict:
+        """Importa um backup criptografado portátil (.aegis) mesclando ou substituindo o cofre atual."""
+        if not self._chave:
+            return {"success": False, "error": "Cofre bloqueado."}
+        if not self._window:
+            return {"success": False, "error": "Janela indisponível."}
+        if not backup_password:
+            return {"success": False, "error": "Digite a senha do backup .aegis."}
+
+        file_types = ("Backup Criptografado AegisCore (*.aegis)", "Todos os arquivos (*.*)")
+        try:
+            result = self._window.create_file_dialog(
+                webview.OPEN_DIALOG,
+                allow_multiple=False,
+                file_types=file_types,
+            )
+            if not result:
+                return {"cancelled": True}
+            src_path = result[0] if isinstance(result, (list, tuple)) else result
+            with open(src_path, "rb") as f:
+                raw_bytes = f.read()
+
+            parsed = vault_core.importar_backup_aegis(raw_bytes, backup_password)
+            imported_entries = parsed["entries"]
+
+            if mode == "replace":
+                self._cofre = imported_entries
+                added = len(imported_entries)
+                skipped = 0
+            else:
+                self._cofre, added, skipped = vault_core.mesclar_entradas(self._cofre, imported_entries)
+
+            vault_core.salvar_cofre(self._cofre, self._chave, self._salt, vault_path=self._get_active_vault_path())
+            return {
+                "success": True,
+                "entries": self._cofre,
+                "added": added,
+                "skipped": skipped,
+                "total_in_backup": parsed["count"],
+                "vault_name": parsed["vault_name"],
+                "mode": mode,
+            }
+        except InvalidTag:
+            return {"success": False, "error": "Senha do backup .aegis incorreta ou arquivo corrompido."}
+        except Exception as e:
+            return {"success": False, "error": f"Falha ao importar backup .aegis: {str(e)}"}
+
+    def list_vaults(self) -> dict:
+        """Lista todos os cofres configurados e indica o cofre ativo."""
+        return {
+            "success": True,
+            "vaults": vault_core.listar_cofres(),
+            "active_vault": self._get_active_vault(),
+        }
+
+    def select_vault(self, vault_id: str) -> dict:
+        """Alterna o cofre ativo, higienizando RAM e clipboard da sessão anterior."""
+        try:
+            self.lock_vault()
+            active = vault_core.definir_cofre_ativo(vault_id)
+            return {
+                "success": True,
+                "exists": active["exists"],
+                "active_vault": active,
+                "vaults": vault_core.listar_cofres(),
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def create_named_vault(self, name: str, master_password: str) -> dict:
+        """Cria um novo cofre nomeado, inicializa seu arquivo criptografado e desbloqueia a sessão."""
+        if not str(name or "").strip():
+            return {"success": False, "error": "Informe um nome para o novo cofre."}
+        if not master_password:
+            return {"success": False, "error": "A senha mestra do novo cofre não pode ser vazia."}
+
+        try:
+            self.lock_vault()
+            novo = vault_core.criar_registro_cofre(name)
+            cofre, chave, salt = vault_core.inicializar_novo_cofre(master_password, vault_path=novo["path"])
+            self._cofre = cofre
+            self._chave = chave
+            self._salt = salt
+            return {
+                "success": True,
+                "entries": self._cofre,
+                "active_vault": self._get_active_vault(),
+                "vaults": vault_core.listar_cofres(),
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def rename_vault(self, vault_id: str, new_name: str) -> dict:
+        """Renomeia um cofre existente."""
+        try:
+            vault_core.renomear_cofre(vault_id, new_name)
+            return {
+                "success": True,
+                "active_vault": self._get_active_vault(),
+                "vaults": vault_core.listar_cofres(),
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
+
+    def delete_vault(self, vault_id: str, delete_file: bool = True) -> dict:
+        """Remove um cofre secundário (e seu arquivo .enc se solicitado)."""
+        try:
+            was_active = self._get_active_vault()["id"] == vault_id
+            if was_active:
+                self.lock_vault()
+            vault_core.excluir_cofre(vault_id, apagar_arquivo=bool(delete_file))
+            active = self._get_active_vault()
+            return {
+                "success": True,
+                "was_active": was_active,
+                "exists": active["exists"],
+                "active_vault": active,
+                "vaults": vault_core.listar_cofres(),
+            }
+        except Exception as e:
+            return {"success": False, "error": str(e)}
 
     def get_app_version(self) -> dict:
         """Retorna a versão atual do AegisCore."""

@@ -832,3 +832,173 @@ def test_v221_auto_backup_mirror_and_restore(tmp_path):
     assert res_unlock["success"] is True
     assert len(res_unlock["entries"]) == 1
     assert res_unlock["entries"][0]["servico"] == "Google"
+
+
+def test_v310_secure_notes_crud_and_isolation():
+    api = VaultApi()
+    assert api.create_vault("MestraNotes!@#")["success"] is True
+
+    # Validação de Nota Segura sem conteúdo deve falhar
+    res_invalid = api.save_entry({"type": "note", "servico": "Chaves SSH", "notas": ""})
+    assert res_invalid["success"] is False
+
+    # Cria um login forte e uma Nota Segura
+    r_login = api.save_entry({
+        "type": "login",
+        "servico": "GitHub",
+        "usuario": "dev@corp.io",
+        "senha": "X9#kL2$mP8@qW4!vZ1",
+        "categoria": "Trabalho",
+    })
+    assert r_login["success"] is True
+
+    r_note = api.save_entry({
+        "type": "note",
+        "servico": "Códigos de Recuperação 2FA",
+        "notas": "CODE-1111\nCODE-2222\nCODE-3333",
+        "categoria": "Documentos",
+        "tags": ["backup", "2fa"],
+    })
+    assert r_note["success"] is True
+    note_entry = next(e for e in r_note["entries"] if e["type"] == "note")
+    assert note_entry["servico"] == "Códigos de Recuperação 2FA"
+    assert note_entry["senha"] == ""
+    assert note_entry["usuario"] == ""
+    assert note_entry["tags"] == ["backup", "2fa"]
+
+    # Auditoria de saúde deve considerar apenas o login, ignorando a Nota Segura
+    health = api.get_vault_health()
+    assert health["total"] == 1
+    assert health["fracas_count"] == 0
+
+    # Auto-Type deve recusar Nota Segura
+    at_res = api.perform_autotype(note_entry["id"])
+    assert at_res["success"] is False
+
+    # Exportação e importação CSV devem preservar o tipo 'note'
+    csv_text = vault_core.exportar_csv(api._cofre)
+    imported, count = vault_core.importar_csv(csv_text)
+    assert count == 2
+    assert any(i["type"] == "note" and i["servico"] == "Códigos de Recuperação 2FA" for i in imported)
+    assert any(i["type"] == "login" and i["servico"] == "GitHub" for i in imported)
+
+
+def test_v310_change_master_password():
+    api = VaultApi()
+    assert api.create_vault("SenhaAntiga!123")["success"] is True
+    api.save_entry({"servico": "Email", "usuario": "u@e.com", "senha": "StrongPassword!999"})
+    salt_antes = api._salt
+
+    # Senha atual errada deve falhar
+    res_err = api.change_master_password("Errada!123", "NovaSenhaForte!456")
+    assert res_err["success"] is False
+
+    # Troca válida re-criptografa com novo salt
+    res_ok = api.change_master_password("SenhaAntiga!123", "NovaSenhaForte!456")
+    assert res_ok["success"] is True
+    assert api._salt != salt_antes
+
+    # Bloqueia e valida que senha antiga falha e nova desbloqueia com dados intactos
+    api.lock_vault()
+    assert api.unlock_vault("SenhaAntiga!123")["success"] is False
+    unlock_ok = api.unlock_vault("NovaSenhaForte!456")
+    assert unlock_ok["success"] is True
+    assert len(unlock_ok["entries"]) == 1
+    assert unlock_ok["entries"][0]["servico"] == "Email"
+
+
+def test_v310_aegis_portable_encrypted_backup(tmp_path):
+    from cryptography.exceptions import InvalidTag
+
+    entries = [
+        {"id": "l1", "type": "login", "servico": "GitHub", "usuario": "me", "senha": "Strong!Password123"},
+        {"id": "n1", "type": "note", "servico": "Licença", "notas": "KEY-XXXX-YYYY"},
+    ]
+
+    # Exportação com senha própria de backup
+    raw = vault_core.exportar_backup_aegis(entries, senha_backup="BackupPass!2026", vault_name="Principal")
+    assert raw.startswith(vault_core.AEGIS_BACKUP_MAGIC)
+
+    # Senha errada falha com InvalidTag
+    with pytest.raises(InvalidTag):
+        vault_core.importar_backup_aegis(raw, "SenhaErrada")
+
+    # Senha correta restaura tudo
+    parsed = vault_core.importar_backup_aegis(raw, "BackupPass!2026")
+    assert parsed["count"] == 2
+    assert parsed["vault_name"] == "Principal"
+    assert any(e["type"] == "note" and e["notas"] == "KEY-XXXX-YYYY" for e in parsed["entries"])
+
+    # Mesclagem sem duplicatas
+    merged, added, skipped = vault_core.mesclar_entradas(entries, parsed["entries"] + [
+        {"id": "n2", "type": "note", "servico": "Nova Nota", "notas": "Segredo extra"},
+    ])
+    assert len(merged) == 3
+    assert added == 1
+    assert skipped == 2
+
+    # Fluxo completo via VaultApi (export com chave do cofre + import merge/replace)
+    api = VaultApi()
+    assert api.create_vault("MestraAegis!@#")["success"] is True
+    api.save_entry({"servico": "Banco", "usuario": "cli", "senha": "SuperStrong!123456"})
+
+    export_file = tmp_path / "meu-backup.aegis"
+    fake_win = MagicMock()
+    fake_win.create_file_dialog.return_value = str(export_file)
+    api.set_window(fake_win)
+
+    exp_res = api.export_aegis_backup(use_vault_key=True)
+    assert exp_res["success"] is True
+    assert export_file.exists()
+
+    # Importa em modo merge (mesmo item -> 0 adicionados, 1 ignorado)
+    fake_win.create_file_dialog.return_value = (str(export_file),)
+    imp_res = api.import_aegis_backup("MestraAegis!@#", mode="merge")
+    assert imp_res["success"] is True
+    assert imp_res["added"] == 0
+    assert imp_res["skipped"] == 1
+
+
+def test_v310_multiple_vaults():
+    api = VaultApi()
+    assert api.create_vault("MestraPrincipal!1")["success"] is True
+    api.save_entry({"servico": "PessoalEmail", "usuario": "eu@p.com", "senha": "StrongPassword!111"})
+
+    # Cria cofre secundário "Trabalho"
+    res_new = api.create_named_vault("Trabalho", "MestraTrabalho!2")
+    assert res_new["success"] is True
+    assert res_new["active_vault"]["name"] == "Trabalho"
+    assert len(res_new["entries"]) == 0
+    assert len(res_new["vaults"]) == 2
+
+    api.save_entry({"servico": "JiraCorp", "usuario": "dev@corp.com", "senha": "CorpStrong!222"})
+    assert len(api.get_entries()) == 1
+    work_id = res_new["active_vault"]["id"]
+
+    # Renomeia cofre secundário
+    ren_res = api.rename_vault(work_id, "Empresa")
+    assert ren_res["success"] is True
+    assert ren_res["active_vault"]["name"] == "Empresa"
+
+    # Alterna de volta para o Cofre Principal -> sessão deve trancar
+    sel_res = api.select_vault("default")
+    assert sel_res["success"] is True
+    assert api.is_vault_unlocked() is False
+
+    # Desbloqueia Cofre Principal e confirma isolamento total dos dados
+    un_res = api.unlock_vault("MestraPrincipal!1")
+    assert un_res["success"] is True
+    assert len(un_res["entries"]) == 1
+    assert un_res["entries"][0]["servico"] == "PessoalEmail"
+
+    # Não permite excluir o Cofre Principal
+    assert api.delete_vault("default")["success"] is False
+
+    # Exclui o cofre secundário e seu arquivo
+    work_file = next(v["path"] for v in api.list_vaults()["vaults"] if v["id"] == work_id)
+    assert os.path.exists(work_file)
+    del_res = api.delete_vault(work_id, delete_file=True)
+    assert del_res["success"] is True
+    assert not os.path.exists(work_file)
+    assert len(del_res["vaults"]) == 1
+

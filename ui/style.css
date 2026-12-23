@@ -3521,3 +3521,228 @@ aside#app-sidebar.collapsed .sidebar-ecosystem-bar {
   color: var(--gold-light);
   box-shadow: 0 0 12px rgba(196, 155, 89, 0.14);
 }
+
+/* ==========================================================================
+   AegisCore v3.1.0 — Notas Seguras, Múltiplos Cofres, Troca de Senha & .aegis
+   ========================================================================== */
+
+/* Seletor de Cofre Ativo na Sidebar */
+.vault-switcher-btn {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 7px 10px;
+  margin-bottom: 14px;
+  border-radius: 8px;
+  background: rgba(196, 155, 89, 0.08);
+  border: 1px solid rgba(196, 155, 89, 0.24);
+  color: var(--gold-light);
+  font-family: var(--font-sans);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-fast);
+}
+
+.vault-switcher-btn:hover {
+  background: rgba(196, 155, 89, 0.15);
+  border-color: var(--gold-primary);
+}
+
+.vault-switcher-left {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  min-width: 0;
+}
+
+.vault-switcher-name {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vault-switcher-chevron {
+  flex-shrink: 0;
+  color: var(--gold-primary);
+}
+
+aside#app-sidebar.collapsed .vault-switcher-name,
+aside#app-sidebar.collapsed .vault-switcher-chevron {
+  display: none;
+}
+
+aside#app-sidebar.collapsed .vault-switcher-btn {
+  justify-content: center;
+  padding: 7px 0;
+}
+
+/* Seletor de Cofre na Tela de Desbloqueio */
+.auth-vault-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.auth-vault-select {
+  flex: 1;
+  font-size: 12.5px;
+  padding: 8px 10px;
+}
+
+.auth-new-vault-btn {
+  padding: 8px 11px;
+  font-size: 12px;
+  white-space: nowrap;
+  flex-shrink: 0;
+}
+
+/* Seletor de Tipo (Login vs Nota Segura) no Modal */
+.entry-type-switcher {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 6px;
+  padding: 4px;
+  border-radius: 9px;
+  background: rgba(10, 9, 6, 0.72);
+  border: 1px solid var(--border-subtle);
+  margin-bottom: 16px;
+}
+
+.entry-type-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 8px 10px;
+  border-radius: 6px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--text-secondary);
+  font-family: var(--font-sans);
+  font-size: 12.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s var(--ease-fast);
+}
+
+.entry-type-btn:hover {
+  color: var(--gold-light);
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.entry-type-btn.active {
+  background: rgba(196, 155, 89, 0.16);
+  border-color: rgba(196, 155, 89, 0.42);
+  color: var(--gold-light);
+}
+
+/* Badge / Chip para Notas Seguras */
+.note-type-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 10.5px;
+  font-weight: 600;
+  color: var(--gold-light);
+  background: rgba(196, 155, 89, 0.14);
+  border: 1px solid rgba(196, 155, 89, 0.34);
+  padding: 2px 8px;
+  border-radius: 999px;
+}
+
+.service-badge.is-note {
+  background: linear-gradient(135deg, rgba(196, 155, 89, 0.22), rgba(20, 17, 12, 0.95)) !important;
+  border-color: rgba(196, 155, 89, 0.42);
+  color: var(--gold-light);
+}
+
+/* Linha de Importação .aegis */
+.aegis-io-row {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.aegis-io-row input[type="password"] {
+  flex: 1;
+  min-width: 150px;
+}
+
+/* Modal Gerenciar Cofres */
+.vaults-list {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-bottom: 18px;
+}
+
+.vault-item-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 10px 12px;
+  border-radius: 9px;
+  background: rgba(15, 13, 9, 0.85);
+  border: 1px solid var(--border-subtle);
+  transition: border-color 0.2s ease, background 0.2s ease;
+}
+
+.vault-item-row.active {
+  border-color: rgba(196, 155, 89, 0.48);
+  background: rgba(196, 155, 89, 0.08);
+}
+
+.vault-item-info {
+  min-width: 0;
+  flex: 1;
+}
+
+.vault-item-title-row {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.vault-item-name {
+  font-size: 13px;
+  font-weight: 600;
+  color: var(--text-primary);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.vault-item-file {
+  font-family: var(--font-mono);
+  font-size: 10.5px;
+  color: var(--text-muted);
+  margin-top: 2px;
+}
+
+.vault-item-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.new-vault-section {
+  padding-top: 14px;
+  border-top: 1px solid var(--border-subtle);
+}
+
+.new-vault-heading {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: var(--gold-primary);
+  margin-bottom: 10px;
+}
+

@@ -107,7 +107,7 @@ def test_companion_server_status_endpoint(companion_server):
     assert status == 200
     assert body["online"] is True
     assert body["unlocked"] is True
-    assert body["version"] == "2.2.2"
+    assert body["version"] == "3.1.0"
 
     # Bloqueado
     provider.unlocked = False
@@ -300,4 +300,40 @@ def test_companion_server_edge_cases(companion_server):
     assert status == 200
     assert body["success"] is True
     assert len(body["entries"]) == 0
+
+
+def test_companion_server_ignores_secure_notes(companion_server):
+    server, base_url, provider = companion_server
+    token = server.generate_and_register_token("Chrome")
+
+    provider.entries.append({
+        "id": "note-1",
+        "type": "note",
+        "servico": "GitHub Recovery Codes",
+        "usuario": "",
+        "senha": "",
+        "url": "https://github.com",
+        "notas": "CODE-1234",
+        "totp_secret": "",
+    })
+
+    # /api/query não deve retornar Notas Seguras
+    status, body = _make_request(
+        f"{base_url}/api/query",
+        method="POST",
+        data={"url": "https://github.com/login"},
+        headers={"X-Aegis-Token": token},
+    )
+    assert status == 200
+    assert all(e["id"] != "note-1" for e in body["entries"])
+
+    # /api/get-fill deve retornar 404 para Nota Segura
+    status_fill, body_fill = _make_request(
+        f"{base_url}/api/get-fill",
+        method="POST",
+        data={"id": "note-1"},
+        headers={"X-Aegis-Token": token},
+    )
+    assert status_fill == 404
+    assert body_fill["success"] is False
 

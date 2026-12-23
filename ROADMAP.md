@@ -153,7 +153,24 @@ Reconstruir a experiência visual e ergonômica do AegisCore com base nas **10 H
 
 ---
 
+## 📦 Versão 3.1.0 — Notas Seguras, Troca de Senha Mestra, Backup `.aegis` & Múltiplos Cofres (Versão Atual)
+
+### 🎯 Objetivos
+Expandir a capacidade do AegisCore para além de logins simples com Notas Seguras protegidas, gestão completa de ciclo de vida da Senha Mestra, backups portáteis criptografados e isolamento em múltiplos cofres.
+
+### 🧩 Funcionalidades Entregues
+1. **Notas Seguras (`type: "note"`)**
+   - Novo tipo de item no cofre para documentos confidenciais, chaves de licença e códigos de recuperação, com filtro dedicado na sidebar, proteção contra *shoulder surfing* no Inspector e isolamento automático da Auditoria de Senhas, Auto-Type e Extensão Companion.
+2. **Troca de Senha Mestra**
+   - Fluxo dedicado em *Configurações → Segurança* (e via `Ctrl+K`) que valida a senha atual, gera novo salt aleatório (16B) via `Argon2id` e re-criptografa o cofre atomicamente em disco e RAM.
+3. **Backup Criptografado Portátil (`.aegis`)**
+   - Exportação em arquivo binário criptografado (`AEGIS1` + `Argon2id` + `AES-256-GCM`) usando a senha do cofre ou uma senha exclusiva de backup, com importação em modo **Mesclar (sem duplicar)** ou **Substituir**.
+4. **Suporte a Múltiplos Cofres**
+   - Criação, renomeação, exclusão e alternância rápida entre cofres isolados (ex: *Cofre Principal*, *Trabalho*, *Pessoal*), cada um com arquivo `.enc` e Senha Mestra independentes.
+
+---
+
 ## 🧩 Próximos Releases Planejados
-* **v3.1.0:** Novos tipos de itens (Notas Seguras, Cartões, Chaves de API/SSH), Troca de Senha Mestra, Backup Criptografado (`.aegis`) e Múltiplos Cofres.
 * **v3.2.0:** Extensão Companion 2.0 (detecção e salvamento automático de senhas no navegador, gerador inline e atalho `Alt+Shift+V`).
 * **v3.3.0:** Auditoria profunda (senhas antigas + verificação opcional k-Anonymity) e Desbloqueio Rápido no Windows.
+* **Plano Futuro:** Novos tipos de itens adicionais (**Cartões** de crédito/débito e **Chaves de API / SSH**).
